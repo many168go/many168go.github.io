@@ -43,6 +43,7 @@ input,select,textarea{width:100%;min-height:48px;border:1.5px solid #a9c4c4;bord
 .pick button.on{border-color:var(--td);box-shadow:inset 0 0 0 2px var(--td);font-weight:700}.pick button.on:before{content:"✓ "}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chips button{border:1.5px solid #cfdcdc;background:#fff;border-radius:20px;padding:6px 13px;min-height:42px;font-size:16px}.chips .on{background:var(--t);color:#fff;border-color:var(--t)}
 .tag{display:inline-block;border-radius:6px;padding:0 8px;font-size:14px;background:var(--tl);color:var(--td);margin-right:6px}.tag.q{background:#ffe6bf;color:#6b4300}.num{font-size:20px;font-weight:700}
+.chg{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:8px 4px;border-bottom:1px solid #dfe9e9;font-size:16px}.chg b{color:var(--t)}.chg small{margin-left:auto;color:var(--g);font-size:13px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.err{color:var(--r);font-weight:600;margin-top:8px}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--td);color:#fff;padding:12px 20px;border-radius:12px;max-width:90vw;display:none;z-index:9}
@@ -112,6 +113,11 @@ function draw(){
   t.replaceChildren(...(ready?[el("p",{},"今晚 "+nice(n)),el("b",{},w?`🌙 ${w} 陪夜`:"🌙 還沒有人填"),w?el("p",{},"晚上 7:00–8:00 到，隔天簡單準備早餐，照服員早上 7:00–7:30 會來"):null,el("p",{},`🍳 ${nice(add(n,1))}早餐：${breakfast(n)}　🍚 晚餐：1966`),...trips().filter(x=>x[1].日期===key(new Date())).map(([,r])=>el("p",{},`📅 今天：${r.時段||""} ${r.去哪裡||""}（${r.帶媽媽的人||"還沒寫誰帶"}）`)),nx?el("p",{},`下一班：${nice(nx)} ${who(nx)}`):null].filter(Boolean):[el("p",{},"登入後就會看到內容")]));
   $("#panel").replaceChildren(...(ready?({shift:vShift,hand:vHand,log:vLog,med:()=>vAdvice("med"),ltc:()=>vAdvice("ltc")}[tab]()):[]));
 }
+let showCh=false;
+function swaps(){   // 同一人在一小時內改同一天，只留最後結果；改回原樣就不列
+  const out=[]; for(const c of Object.values(S.changes).sort((a,b)=>a.at-b.at)){ const p=[...out].reverse().find(x=>x.day===c.day); if(p&&p.by===c.by&&c.at-p.at<36e5){p.to=c.to;p.at=c.at}else out.push({...c}); }
+  return out.filter(c=>(c.from||"")!==(c.to||"")).sort((a,b)=>b.at-a.at);
+}
 function vShift(){
   const [y,m]=ym, pre=`${y}-${pad(m+1)}`, first=new Date(y,m,1).getDay(), last=new Date(y,m+1,0).getDate(), g=el("div",{cls:"cal"});
   [...WK].forEach(w=>g.append(el("div",{cls:"wd"},w))); for(let i=0;i<first;i++) g.append(el("span")); const LG=allLogs();
@@ -119,11 +125,11 @@ function vShift(){
     g.append(el("button",{cls:`day ${ts.length?"full":""} ${k===night()?"today":""}`,on:()=>vDay(k),"aria-label":`${nice(k)} ${w||"沒有排班"}${ts.length?"，"+ts.map(x=>x[0]).join("、"):""}，按一下看明細`},el("i",{},String(i)),w?el("b",{cls:"p"+PEOPLE.indexOf(w)},el("span",{},"陪夜"),w):el("small",{},k<night()?"":"可填"),s.note?el("em",{},"📌"+s.note):null,...ts.slice(0,ts.length>5?4:5).map(x=>{const c=[...x[0]];return el("u",{cls:x[1]},el("s",{},c[0]),c.slice(1).join(""))}),ts.length>5?el("u",{cls:"m"},`還有 ${ts.length-4} 項`):null)); }
   const up=trips().filter(x=>x[1].日期>=key(new Date())).reverse().slice(0,8);
   const mv=n=>{const d=new Date(y,m+n,1);ym=[d.getFullYear(),d.getMonth()];draw()};
-  const ch=Object.entries(S.changes).sort((a,b)=>b[1].at-a[1].at).slice(0,8);
+  const ch=swaps().slice(0,10);
   return [el("div",{cls:"nav"},el("button",{on:()=>mv(-1),"aria-label":"上個月"},"‹"),el("h2",{},`${y} 年 ${m+1} 月`),el("button",{on:()=>mv(1),"aria-label":"下個月"},"›")),
     el("p",{cls:"hint",style:"font-size:14px"},"線上面是晚上陪夜的人，線下面是當天的事。🏥看診 🤢不舒服 🩺最高血壓 🩸血糖 👣陪伴 💊用藥 📅行程"),el("p",{cls:"hint"},"👆 點日期看明細，也可以填陪夜的人。每人每月 3 晚（俊宏 2 晚），盡量隔一天一班。"),g,
     el("div",{cls:"cnt"},PEOPLE.map((p,i)=>el("span",{cls:"p"+i},`${p} ${Object.keys(S.shifts).filter(k=>k.startsWith(pre)&&who(k)===p).length}／${GOAL(p)} 晚`))),
-    el("button",{cls:"btn sub",style:"margin:0 0 6px",on:()=>{lm=pre;tab="log";draw();scrollTo(0,0)}},"🔍 查紀錄、複製給醫生"),el("h3",{},"接下來的行程"),...(up.length?up.map(x=>tripCard(x,true)):[el("p",{cls:"hint"},"目前沒有安排。點日期就能新增。")]),el("h3",{},"最近誰改了班表"),...(ch.length?ch.map(([,c])=>el("div",{cls:"card"},el("div",{cls:"top"},el("b",{},nice(c.day)),`${c.by}　${clock(c.at)}`),`${c.from||"沒排班"} → ${c.to||"沒排班"}`)):[el("p",{cls:"hint"},"還沒有人改過。")])].filter(Boolean);
+    el("button",{cls:"btn sub",style:"margin:0 0 6px",on:()=>{lm=pre;tab="log";draw();scrollTo(0,0)}},"🔍 查紀錄、複製給醫生"),el("h3",{},"接下來的行程"),...(up.length?up.map(x=>tripCard(x,true)):[el("p",{cls:"hint"},"目前沒有安排。點日期就能新增。")]),el("button",{cls:"btn sub","aria-expanded":String(showCh),on:()=>{showCh=!showCh;draw()}},`最近的換班紀錄（${ch.length}）${showCh?"▲":"▼"}`),...(showCh?(ch.length?ch.map(c=>el("p",{cls:"chg"},el("b",{},nice(c.day)),`${c.from||"空的"} → ${c.to||"空的"}`,el("small",{},`${c.by} ${clock(c.at)}`))):[el("p",{cls:"hint"},"還沒有人改過。")]):[])].filter(Boolean);
 }
 const trips=()=>Object.entries(S.records).filter(([,r])=>r&&r.日期).sort((a,b)=>b[1].日期.localeCompare(a[1].日期));
 const SHORT=t=>t.replace(/（.*?）/g,"").split(/[，、 ]/)[0].replace(/醫院.*$/,"");
