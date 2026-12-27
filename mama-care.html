@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>媽媽照護系統</title>
+<style>
+:root{--t:#1a6b6b;--td:#0d4040;--tl:#d6f0f0;--tp:#eef9f9;--r:#b3261e;--rl:#fdecea;--ink:#23383a;--g:#5d7072;
+--c0:#ffd9e2;--c1:#cfe5ff;--c2:#d2f1d6;--c3:#ffe6bf;--c4:#e3d8fb}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(135deg,#eef9f9,#d6f0f0) fixed;color:var(--ink);font-size:17px;line-height:1.55;padding:10px 8px 60px}
+.wrap{max-width:760px;margin:auto}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.hdr{background:var(--t);color:#fff;border-top:8px solid var(--td);border-radius:16px 16px 0 0;padding:14px 16px}
+.hdr h1{font-size:22px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.me{background:#ffffff26;color:#fff;border:1px solid #ffffff66;border-radius:20px;padding:6px 14px;min-height:40px}
+#sync{font-size:14px;opacity:.95}
+.tonight{background:#fff;padding:14px 16px;border-bottom:1px solid var(--tl)}.tonight b{font-size:24px}
+.tonight.no{background:#fff6e5}.tonight p{color:var(--g);font-size:16px}
+.tabs{display:flex;background:#fff;border-bottom:2px solid var(--tl)}
+.tabs button{flex:1;min-width:0;border:0;background:none;padding:13px 2px;color:var(--g);font-weight:600;border-bottom:4px solid transparent;font-size:16px}
+.tabs .on{color:var(--t);border-color:var(--t);background:var(--tp)}
+.panel{background:#fff;border-radius:0 0 16px 16px;padding:12px 10px 18px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.nav h2{font-size:21px;color:var(--t)}
+.nav button{width:52px;height:46px;font-size:24px;border:1px solid var(--tl);background:var(--tp);border-radius:10px;color:var(--t)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.wd{text-align:center;font-weight:700;background:var(--t);color:#fff;padding:4px 0;font-size:15px}
+.day{min-height:84px;border:1px solid #dfe9e9;border-radius:8px;background:#fafcfc;padding:3px;text-align:left;display:flex;flex-direction:column;overflow:hidden}
+.day i{font-style:normal;font-size:14px;font-weight:700;color:var(--g)}.day b{font-size:18px;text-align:center;margin:auto}.day small{font-size:11px;text-align:center;color:var(--g);margin:auto;line-height:1.3}
+.day.today{outline:3px solid var(--t)}.day em{font-style:normal;font-size:11px;color:var(--r);text-align:center;white-space:nowrap;overflow:hidden}
+.p0{background:var(--c0)!important}.p1{background:var(--c1)!important}.p2{background:var(--c2)!important}.p3{background:var(--c3)!important}.p4{background:var(--c4)!important}
+.cnt{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.cnt span{border-radius:20px;padding:4px 12px;font-size:16px}
+.hint{font-size:15px;color:var(--g);margin:8px 2px}h3{color:var(--t);margin:16px 2px 8px;font-size:18px}
+.btn{width:100%;min-height:52px;border:0;border-radius:12px;background:var(--t);color:#fff;font-weight:700;font-size:18px;margin-top:12px}
+.btn.sub{background:var(--tp);color:var(--t);border:1.5px solid var(--t)}.btn.del{background:#fff;color:var(--r);border:1.5px solid var(--r)}
+.card{border:1px solid #dfe9e9;border-left:5px solid var(--t);border-radius:10px;padding:11px 13px;margin-bottom:10px;background:#fff;overflow-wrap:anywhere;white-space:pre-wrap}
+.card.bad{border-left-color:var(--r);background:var(--rl)}.card .top{display:flex;justify-content:space-between;gap:8px;font-size:15px;color:var(--g)}.card .top b{color:var(--t)}
+.card.done{opacity:.65}.card.auto{background:var(--tp)}.card small{color:var(--g);font-size:14px}.acts{display:flex;gap:8px}.card button{border:1px solid var(--t);background:#fff;color:var(--t);border-radius:8px;padding:5px 14px;min-height:40px;margin-top:6px}
+dialog{border:0;border-radius:16px;padding:18px;width:min(94vw,520px);max-height:92vh;margin:auto;color:var(--ink)}dialog::backdrop{background:#0008}
+dialog h2{color:var(--t);font-size:21px;margin-bottom:8px}label{display:block;font-weight:600;margin:12px 0 5px}
+input,select,textarea{width:100%;min-height:48px;border:1.5px solid #a9c4c4;border-radius:10px;padding:9px 11px;background:#fff}textarea{min-height:84px}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick button{min-height:52px;border:2px solid #cfdcdc;border-radius:10px;background:#fff;font-size:18px}
+.pick button.on{border-color:var(--td);box-shadow:inset 0 0 0 2px var(--td);font-weight:700}.pick button.on:before{content:"✓ "}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.err{color:var(--r);font-weight:600;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--td);color:#fff;padding:12px 20px;border-radius:12px;max-width:90vw;display:none;z-index:9}
+:focus-visible{outline:3px solid #f0a202;outline-offset:2px}
+</style></head><body><div class="wrap">
+<div class="hdr"><div class="row"><h1>📅 媽媽照護系統</h1><button class="me" id="me"></button></div><div id="sync" role="status"></div></div>
+<div class="tonight" id="tonight"></div>
+<div class="tabs" id="tabs"><button data-t="shift">班表</button><button data-t="hand">交接</button><button data-t="trip">行程</button><button data-t="med">醫囑</button><button data-t="ltc">1966</button></div>
+<div class="panel" id="panel"></div></div><dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+const SEED=[];
+/* ===== 連線設定（不是密碼） ===== */
+const CONFIG = { apiKey: "AIzaSyB0GP1NHyO0PJcbo-aTmp80ykT9sOe3EUc", authDomain: "mom-a-fen-care-system.firebaseapp.com",
+  databaseURL: "https://mom-a-fen-care-system-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "mom-a-fen-care-system",
+  appId: "1:587747877259:web:db2cc0448c28388bd0cf8e", familyEmail: "family@mom-a-fen-care-system.web.app" };
+const PEOPLE = ["美雲","美紅","美蘭","芷葦","俊宏"], WK = "日一二三四五六", OTHERS=["照服員","其他"];
+const DEMO = !CONFIG.apiKey;
+const $ = s => document.querySelector(s);
+const el = (t,a={},...k) => { const e=document.createElement(t); for(const x in a){ if(x==="on") e.onclick=a[x]; else if(x==="cls") e.className=a[x]; else if(a[x]!=null&&a[x]!==false) e.setAttribute(x,a[x]); } k.flat().forEach(c=>c!=null&&e.append(c)); return e; };
+const pad=n=>String(n).padStart(2,"0"), key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, D=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c)};
+const add=(k,n)=>{const d=D(k);d.setDate(d.getDate()+n);return key(d)}, nice=k=>{const d=D(k);return `${d.getMonth()+1}/${d.getDate()}（${WK[d.getDay()]}）`};
+const clock=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const night=()=>{const d=new Date();d.setHours(d.getHours()-6);return key(d)};   // 早上6點前算前一晚
+const mem={get(k){try{return localStorage.getItem(k)}catch(e){return this[k]||null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){this[k]=v}}};
+let S={shifts:{},changes:{},handover:{},records:{},advice:{}}, tab="shift", ym, me=mem.get("care_me")||"", ready=false;
+{const d=new Date();ym=[d.getFullYear(),d.getMonth()];}
+
+/* ===== 資料存取 ===== */
+let store;
+function demoStore(){
+  let id=0; const cb=()=>{ready=true;draw()};
+  return { start(){ SEED.forEach((x,i)=>S.advice["s"+String(i).padStart(3,"0")]={page:x[0],group:x[1],title:x[2],text:x[3],src:x[4],at:0}); sync("🟡 試用模式：可以隨意按，不會存檔"); cb(); },
+    push(p,v){S[p]["d"+(Date.now()*100+id++)]=v;cb();return Promise.resolve()}, set(p,k,v){if(v===null)delete S[p][k];else S[p][k]=v;cb();return Promise.resolve()},
+    async swapIf(k,old,v){ if(((S.shifts[k]||{}).at||0)!==old) return false; S.shifts[k]=v; cb(); return true; } };
+}
+function fireStore(){
+  let db; const load=u=>new Promise((y,n)=>{const s=el("script",{src:u});s.onload=y;s.onerror=()=>n(Error("net"));document.head.append(s)});
+  return { async start(){ sync("🟡 連線中…");
+      try{ const v="https://www.gstatic.com/firebasejs/10.12.2/firebase-"; await load(v+"app-compat.js"); await Promise.all([load(v+"auth-compat.js"),load(v+"database-compat.js")]); }
+      catch(e){ sync("🔴 沒有網路，請重新整理"); return; }
+      firebase.initializeApp(CONFIG); db=firebase.database();
+      firebase.auth().onAuthStateChanged(u=>{ if(!u){ ready=false; sync("🔒 請輸入家人密碼"); draw(); askPass(); return; }
+        db.ref(".info/connected").on("value",s=>sync(s.val()?"🟢 已連線，大家會同步看到":"🔴 斷線中，先不要填寫"));
+        const fail=()=>sync("🔴 沒有權限讀取，請聯絡美雲");
+        for(const p of ["shifts","records","advice"]) db.ref(p).on("value",s=>{S[p]=s.val()||{};ready=true;draw()},fail);
+        for(const [p,n] of [["changes",30],["handover",120]]) db.ref(p).limitToLast(n).on("value",s=>{S[p]=s.val()||{};draw()},fail);
+      }); },
+    login:p=>firebase.auth().signInWithEmailAndPassword(CONFIG.familyEmail,p),
+    async seed(a){ const r=await db.ref('advice').transaction(c=>c===null?a:undefined); if(!r.committed) throw Error('exists'); },
+    push:(p,v)=>db.ref(p).push(v), set:(p,k,v)=>db.ref(p+"/"+k).set(v),
+    async swapIf(k,old,v){ const r=await db.ref("shifts/"+k).transaction(c=>((c||{}).at||0)===old?v:undefined); return r.committed; } };
+}
+const sync=t=>$("#sync").textContent=t;
+function toast(t){const x=$("#toast");x.textContent=t;x.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>x.style.display="none",3500)}
+
+const who=k=>(S.shifts[k]||{}).who||"";
+const breakfast=k=>who(k)||"1966";      // k＝前一晚
+
+/* ===== 畫面 ===== */
+function draw(){
+  $("#me").textContent=me?"我是 "+me:"我是誰？"; [...$("#tabs").children].forEach(b=>b.className=b.dataset.t===tab?"on":"");
+  const n=night(), w=who(n), t=$("#tonight"); t.className="tonight"+(w?"":" no");
+  const nx=Object.keys(S.shifts).filter(k=>k>n&&who(k)).sort()[0];
+  t.replaceChildren(...(ready?[el("p",{},"今晚 "+nice(n)),el("b",{},w?`🌙 ${w} 陪夜`:"🌙 還沒有人填"),w?el("p",{},"晚上 7:00–8:00 到，隔天早上 6:00 結束"):null,el("p",{},`🍳 ${nice(add(n,1))}早餐：${breakfast(n)}　🍚 晚餐：1966`),nx?el("p",{},`下一班：${nice(nx)} ${who(nx)}`):null].filter(Boolean):[el("p",{},"登入後就會看到內容")]));
+  $("#panel").replaceChildren(...(ready?({shift:vShift,hand:vHand,trip:vTrip,med:()=>vAdvice("med"),ltc:()=>vAdvice("ltc")}[tab]()):[]));
+}
+function vShift(){
+  const [y,m]=ym, pre=`${y}-${pad(m+1)}`, first=new Date(y,m,1).getDay(), last=new Date(y,m+1,0).getDate(), g=el("div",{cls:"cal"});
+  [...WK].forEach(w=>g.append(el("div",{cls:"wd"},w))); for(let i=0;i<first;i++) g.append(el("span"));
+  for(let i=1;i<=last;i++){ const k=`${pre}-${pad(i)}`, w=who(k), s=S.shifts[k]||{};
+    g.append(el("button",{cls:`day ${w?"p"+PEOPLE.indexOf(w):""} ${k===night()?"today":""}`,on:()=>editShift(k),"aria-label":`${nice(k)} ${w||"沒有排班"}，按一下修改`},el("i",{},String(i)),w?el("b",{},w):el("small",{},k<night()?"":"可填"),s.note?el("em",{},"📌"+s.note):null)); }
+  const mv=n=>{const d=new Date(y,m+n,1);ym=[d.getFullYear(),d.getMonth()];draw()};
+  const ch=Object.entries(S.changes).sort((a,b)=>b[1].at-a[1].at).slice(0,8);
+  return [el("div",{cls:"nav"},el("button",{on:()=>mv(-1),"aria-label":"上個月"},"‹"),el("h2",{},`${y} 年 ${m+1} 月`),el("button",{on:()=>mv(1),"aria-label":"下個月"},"›")),
+    el("p",{cls:"hint"},"👆 請按自己可以的日期填上名字。每人每月 3 晚，盡量隔一天一班。"),g,
+    el("div",{cls:"cnt"},PEOPLE.map((p,i)=>el("span",{cls:"p"+i},`${p} ${Object.keys(S.shifts).filter(k=>k.startsWith(pre)&&who(k)===p).length}／3 晚`))),
+    el("h3",{},"最近誰改了班表"),...(ch.length?ch.map(([,c])=>el("div",{cls:"card"},el("div",{cls:"top"},el("b",{},nice(c.day)),`${c.by}　${clock(c.at)}`),`${c.from||"沒排班"} → ${c.to||"沒排班"}`)):[el("p",{cls:"hint"},"還沒有人改過。")])].filter(Boolean);
+}
+function editShift(k){
+  if(!needMe())return; const s=S.shifts[k]||{}, old=s.at||0; let pick=s.who||me; const near=[-1,1].map(n=>add(k,n)).filter(who);
+  const note=el("input",{maxlength:"60",id:"sn",placeholder:"例如：會晚半小時到"}); note.value=s.note||"";
+  const box=el("div",{cls:"pick"}), err=el("p",{cls:"err",role:"alert"});
+  const paint=()=>box.replaceChildren(...[...PEOPLE,""].map((p,i)=>el("button",{type:"button",cls:(p?"p"+i:"")+(p===pick?" on":""),"aria-pressed":String(p===pick),on:()=>{pick=p;paint()}},p||"沒排班"))); paint();
+  open_(`${nice(k)} 晚上誰陪媽媽？`,box,near.length?el("p",{cls:"hint"},"💡 "+near.map(n=>`${nice(n)} 已經有${who(n)}`).join("、")+"。如果可以，選隔一天的日期會更平均。"):null,el("p",{cls:"hint"},"隔天早餐：有人陪夜由那個人準備，沒排班由 1966 準備。"),el("label",{for:"sn"},"備註（可不填）"),note,err,
+    el("button",{cls:"btn",on:async()=>{ try{
+      if(!await store.swapIf(k,old,{who:pick,note:note.value.trim(),by:me,at:Date.now()})){ err.textContent=`剛剛有人先改成「${who(k)||"沒排班"}」了，請關掉再看一次。`; return; }
+      if((s.who||"")!==pick) await store.push("changes",{day:k,from:s.who||"",to:pick,by:me,at:Date.now()});
+      close_(); toast("✅ 已存好"); }catch(e){ err.textContent="沒有存成功，請檢查網路再按一次。"; } }},"儲存"));
+}
+const YN=["有吃","沒吃","不確定"];
+function vHand(){
+  const L=Object.entries(S.handover).sort((a,b)=>b[1].day.localeCompare(a[1].day)||b[1].at-a[1].at);
+  return [el("button",{cls:"btn",style:"margin-top:0",on:()=>editHand()},"✏️ 寫交接"),el("p",{cls:"hint"},"離開前花一分鐘填，下一位就知道媽媽昨晚的狀況。"),
+    ...(L.length?L.map(([id,h])=>{ const bad=h.vomit==="有"||h.dizzy==="有"||h.fall==="有"||h.evening!=="有吃"||h.morning==="沒吃"||h.morning==="不確定";
+      return el("div",{cls:"card"+(bad?" bad":"")},el("div",{cls:"top"},el("b",{},nice(h.day)+" 晚上"),`${h.by}　${clock(h.at)}`),
+        [`晚上的藥：${h.evening}　早上的藥：${h.morning}`,`半夜起來：${h.up}　嘔吐：${h.vomit}　頭暈：${h.dizzy}　跌倒：${h.fall}`,h.sys?`血壓：${h.sys}/${h.dia}${h.pulse?"　心跳："+h.pulse:""}`:"",h.sugar?`血糖：${h.sugar}`:"",h.note].filter(Boolean).join("\n"),el("br"),el("button",{on:()=>editHand(id,h)},"修改")); }):[el("p",{cls:"hint"},"還沒有交接紀錄。")])];
+}
+function group(name,opts,val){ let v=val; const b=el("div",{cls:"pick",role:"group","aria-label":name}); const p=()=>b.replaceChildren(...opts.map(o=>el("button",{type:"button",cls:o===v?"on":"","aria-pressed":String(o===v),on:()=>{v=o;p()}},o))); p(); return {n:[el("label",{},name),b],get:()=>v,name}; }
+function editHand(id,h={}){
+  if(!needMe())return; const day=el("input",{type:"date",id:"hd"}); day.value=h.day||night();
+  const q={evening:group("晚上的藥",YN,h.evening),morning:group("早上的藥",["有吃","沒吃","還沒吃"],h.morning),up:group("半夜起來",["沒有","1–2 次","3 次以上"],h.up),vomit:group("嘔吐",["沒有","有"],h.vomit),dizzy:group("頭暈",["沒有","有"],h.dizzy),fall:group("跌倒",["沒有","有"],h.fall)};
+  const num=(i,p)=>{const x=el("input",{type:"number",inputmode:"numeric",id:i,placeholder:p,"aria-label":p});x.value=h[i]||"";return x}, a=num("sys","高壓"),b=num("dia","低壓"),c=num("pulse","心跳"),u=num("sugar","血糖"), note=el("textarea",{id:"hn",maxlength:"500",placeholder:"例如：睡得不錯，早餐吃半個饅頭"}); note.value=h.note||"";
+  const err=el("p",{cls:"err",role:"alert"});
+  open_(id?"修改交接":"寫交接",el("label",{for:"hd"},"哪一天晚上"),day,...Object.values(q).flatMap(x=>x.n),el("label",{},"血壓、心跳（有量再填）"),el("div",{cls:"three"},a,b,c),el("label",{for:"sugar"},"血糖（有量再填）"),u,el("label",{for:"hn"},"其他要交代的事"),note,err,
+    el("button",{cls:"btn",on:async()=>{ const miss=Object.values(q).filter(x=>!x.get()).map(x=>x.name);
+      if(!day.value||miss.length){err.textContent="還沒選："+(day.value?"":"日期、")+miss.join("、");return}
+      if(!!a.value!==!!b.value||(a.value&&(+a.value<60||+a.value>260||+b.value<30||+b.value>160||+b.value>=+a.value))){err.textContent="血壓數字怪怪的，請再看一次（左邊高壓、右邊低壓）。";return}
+      const v={day:day.value,by:h.by||me,at:h.at||Date.now(),sys:a.value,dia:b.value,pulse:c.value,sugar:u.value,note:note.value.trim()}; if(id){v.editBy=me;v.editAt=Date.now()} for(const k in q)v[k]=q[k].get();
+      try{ await(id?store.set("handover",id,v):store.push("handover",v)); close_(); toast("✅ 已存好，謝謝"); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"));
+}
+function vTrip(){
+  const L=Object.entries(S.records).filter(([,r])=>r&&r.日期).sort((a,b)=>b[1].日期.localeCompare(a[1].日期)), t=key(new Date()), A=L.filter(x=>x[1].日期>=t).reverse(), B=L.filter(x=>x[1].日期<t);
+  const c=([id,r])=>el("div",{cls:"card"},el("div",{cls:"top"},el("b",{},`${nice(r.日期)} ${r.時段||""}`),r.帶媽媽的人||""),[r.去哪裡,r.說明,r.醫囑內容?"醫囑："+r.醫囑內容:""].filter(Boolean).join("\n"),el("br"),el("button",{on:()=>editTrip(id,r)},"修改"));
+  return [el("button",{cls:"btn",style:"margin-top:0",on:()=>editTrip()},"✏️ 新增行程或看診"),el("h3",{},"接下來"),...(A.length?A.map(c):[el("p",{cls:"hint"},"目前沒有安排。")]),el("h3",{},"之前的"),...(B.length?B.map(c):[el("p",{cls:"hint"},"還沒有紀錄。")])];
+}
+function editTrip(id,r={}){
+  if(!needMe())return; const f=(t,l,v,o)=>{const i="f"+l.length+l.charCodeAt(0),x=el(t,{id:i,...(o||{})}); if(t==="select")[...new Set([...(v&&!o.list.includes(v)?[v]:[]),...o.list])].forEach(z=>x.append(el("option",{},z))); x.value=v||(t==="select"?x.options[0].value:""); return {x,n:[el("label",{for:i},l),x]}};
+  const d=f("input","日期",r.日期||key(new Date()),{type:"date"}),s=f("select","時段",r.時段,{list:["早上","下午","晚上","整天"]}),p=f("select","誰帶媽媽去",r.帶媽媽的人||me,{list:[...PEOPLE,...OTHERS]}),w=f("input","去哪裡、做什麼",r.去哪裡,{maxlength:"80",placeholder:"例如：醫院回診"}),n=f("textarea","要注意什麼",r.說明,{maxlength:"500",placeholder:"例如：帶健保卡、要空腹"}),m=f("textarea","醫生交代的事（看完再填）",r.醫囑內容,{maxlength:"800"}), err=el("p",{cls:"err",role:"alert"});
+  open_(id?"修改行程":"新增行程",...[d,s,p,w,n,m].flatMap(z=>z.n),err,
+    el("button",{cls:"btn",on:async()=>{ if(!d.x.value||!w.x.value.trim()){err.textContent="請填日期和去哪裡。";return}
+      const v={...r,日期:d.x.value,時段:s.x.value,帶媽媽的人:p.x.value,去哪裡:w.x.value.trim(),說明:n.x.value.trim(),醫囑內容:m.x.value.trim(),記錄者:me,修改時間:Date.now()};
+      try{ await(id?store.set("records",id,v):store.push("records",v)); close_(); toast("✅ 已存好"); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"),
+    id?el("button",{cls:"btn del",on:()=>{ if(!editTrip.sure){editTrip.sure=true;err.textContent="再按一次「刪除」就會刪掉，不能復原。";setTimeout(()=>editTrip.sure=false,5000);return} editTrip.sure=false; store.set("records",id,null).then(()=>{close_();toast("已刪除")}) }},"刪除這筆"):null);
+}
+const GROUPS={med:["要先確認","每天要注意","什麼時候要就醫"],ltc:["打 1966 怎麼說","有利現況","評估當天注意","要準備的東西","要爭取、要問清楚的"]};
+const recent=()=>{ const from=add(night(),-30), H=Object.values(S.handover).filter(h=>h.day>=from), days=f=>[...new Set(H.filter(f).map(h=>h.day))].sort();
+  return [["半夜起來",days(h=>h.up!=="沒有")],["藥沒吃或不確定",days(h=>h.evening!=="有吃"||h.morning==="沒吃")],["嘔吐",days(h=>h.vomit==="有")],["頭暈",days(h=>h.dizzy==="有")],["跌倒",days(h=>h.fall==="有")]].filter(x=>x[1].length).map(([n,d])=>`${n}：${d.length} 晚（${d.map(k=>nice(k).split("（")[0]).join("、")}）`); };
+function vAdvice(page){
+  const A=Object.entries(S.advice).filter(([,a])=>a&&a.page===page).sort((a,b)=>a[0]<b[0]?-1:1), out=[el("p",{cls:"hint"},page==="med"?"醫生交代的事。用藥一律以最新藥袋為準，有疑問先問醫生或藥師。":"爭取 1966 的重點：有日期、有次數、照實說。")];
+  if(!Object.keys(S.advice).length&&me==="美雲"){ const f=el("input",{type:"file",accept:".json,application/json","aria-label":"選擇匯入檔"});
+    f.onchange=async()=>{ try{ const j=JSON.parse(await f.files[0].text()); if(j.type!=="mama-care-advice") throw 0; await store.seed(j.advice); toast("✅ 已放入整理好的內容"); }catch(e){ toast("沒有成功，請確認選的是「醫囑和1966內容_匯入用」"); } };
+    out.push(el("div",{cls:"card auto"},el("b",{},"第一次使用：放入整理好的內容"),"\n選擇「醫囑和1966內容_匯入用」檔案，只要做一次。\n",f)); }
+  for(const g of GROUPS[page]){
+    const L=A.filter(([,a])=>a.group===g), chk=g==="要準備的東西"||g==="要先確認";
+    out.push(el("h3",{},g+(chk?`（完成 ${L.filter(x=>x[1].done).length}／${L.length}）`:"")));
+    if(g==="有利現況"){ const R=recent(); out.push(el("div",{cls:"card auto"},el("div",{cls:"top"},el("b",{},"最近 30 天（從「交接」自動整理）")),R.length?R.join("\n"):"還沒有紀錄。大家每次寫交接，這裡就會自動累積次數和日期。"),
+      el("button",{cls:"btn sub",style:"margin:0 0 10px",on:()=>copyText(["媽媽目前需要協助的狀況",...L.map(([,a])=>`・${a.title}：${a.text}`),...(R.length?["","最近 30 天陪夜紀錄",...R.map(x=>"・"+x)]:[])].join("\n"))},"📋 複製有利現況")); }
+    L.forEach(([id,a])=>out.push(el("div",{cls:"card"+(g==="要先確認"&&!a.done||g==="什麼時候要就醫"?" bad":"")+(a.done?" done":"")},el("b",{},(a.done?"✅ ":"")+a.title),a.text?"\n"+a.text:"",a.src?el("small",{},"\n來源："+a.src):"",el("div",{cls:"acts"},chk?el("button",{on:async()=>{ if(!needMe())return; try{await store.set("advice",id,{...a,done:!a.done,by:me,at:Date.now()})}catch(e){toast("沒有存成功，請再按一次")} }},a.done?"改回未完成":"完成了"):null,el("button",{on:()=>editAdvice(page,g,id,a)},"修改")))));
+    out.push(el("button",{cls:"btn sub",style:"margin-top:0",on:()=>editAdvice(page,g)},g==="有利現況"?"＋ 記一件剛發生的事":"＋ 新增"));
+  }
+  return out;
+}
+function editAdvice(page,g,id,a={}){
+  if(!needMe())return; const t=el("input",{id:"at",maxlength:"60"}),x=el("textarea",{id:"ax",maxlength:"600",placeholder:g==="有利現況"?"例如：哪一天、幾點、發生什麼、陪了多久":""}),c=el("input",{id:"ac",maxlength:"60",placeholder:"例如：1/8 回診"}),err=el("p",{cls:"err",role:"alert"}); t.value=a.title||"";x.value=a.text||"";c.value=a.src||""; let sure=false;
+  open_(g,el("label",{for:"at"},"標題"),t,el("label",{for:"ax"},"內容（請寫日期、時間、次數）"),x,el("label",{for:"ac"},"誰說的、哪一天"),c,err,
+    el("button",{cls:"btn",on:async()=>{ if(!t.value.trim()){err.textContent="請填標題。";return} const v={...a,page,group:g,title:t.value.trim(),text:x.value.trim(),src:c.value.trim(),by:me,at:Date.now()};
+      try{ await(id?store.set("advice",id,v):store.push("advice",v)); close_(); toast("✅ 已存好"); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"),
+    id?el("button",{cls:"btn del",on:()=>{ if(!sure){sure=true;err.textContent="再按一次「刪除」就會刪掉，不能復原。";return} store.set("advice",id,null).then(()=>{close_();toast("已刪除")}) }},"刪除這筆"):null);
+}
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); toast("✅ 已複製，可以貼到 LINE"); }catch(e){ const x=el("textarea",{style:"min-height:300px","aria-label":"有利現況"}); x.value=t; open_("長按下面的文字，選「全選」再「複製」",x); } }
+/* ===== 視窗 ===== */
+function open_(t,...k){ const d=$("#dlg"); d.replaceChildren(el("h2",{},t),...k.filter(Boolean),el("button",{cls:"btn sub",on:close_},"取消")); if(!d.open)d.showModal(); d.scrollTop=0; }
+function close_(){ $("#dlg").close(); }
+function needMe(){ if(me)return true; askMe(); return false; }
+function askMe(){ open_("您是哪一位？",el("p",{cls:"hint"},"選一次就會記住，大家才知道是誰填的。"),el("div",{cls:"pick"},PEOPLE.map((p,i)=>el("button",{cls:"p"+i,on:()=>{me=p;mem.set("care_me",p);close_();draw()}},p)))); }
+function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"current-password"}), err=el("p",{cls:"err",role:"alert"});
+  open_("請輸入家人密碼",el("label",{for:"pw"},"只要輸入一次，這支手機會記住"),i,err,el("button",{cls:"btn",on:async()=>{try{await store.login(i.value);close_()}catch(e){err.textContent=/network/.test(e.code||"")?"網路不穩，請再試一次。":"密碼不對，請再試一次。"}}},"進入")); $("#dlg").lastChild.remove(); }
+$("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
+$("#me").onclick=askMe; $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
+store=DEMO?demoStore():fireStore(); draw(); store.start(); setInterval(()=>{if(!$("#dlg").open)draw()},60000);
+</script></body></html>
