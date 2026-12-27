@@ -172,11 +172,11 @@ function vHand(){
 }
 const handCard=([id,h])=>{ const bad=h.vomit==="有"||h.dizzy==="有"||h.fall==="有"||h.evening!=="有吃"||h.morning==="沒吃"||h.morning==="不確定";
       return el("div",{cls:"card"+(bad?" bad":"")},el("div",{cls:"top"},el("b",{},"✏️ 交接　"+nice(h.day)+" 晚上"),`${h.by}　${clock(h.at)}`),
-        [`晚上的藥：${h.evening}　早上的藥：${h.morning}`,`半夜起來：${h.up}　嘔吐：${h.vomit}　頭暈：${h.dizzy}　跌倒：${h.fall}`,h.sys?`血壓：${h.sys}/${h.dia}${h.pulse?"　心跳："+h.pulse:""}`:"",h.sugar?`血糖：${h.sugar}`:"",h.note].filter(Boolean).join("\n"),el("br"),el("button",{on:()=>editHand(id,h)},"修改")); };
+        [`晚上的藥：${h.evening}　早上的藥：${h.morning}`,h.food?`營養食品：${h.food}`:"",`半夜起來：${h.up}　嘔吐：${h.vomit}　頭暈：${h.dizzy}　跌倒：${h.fall}`,h.sys?`血壓：${h.sys}/${h.dia}${h.pulse?"　心跳："+h.pulse:""}`:"",h.sugar?`血糖：${h.sugar}`:"",h.note].filter(Boolean).join("\n"),el("br"),el("button",{on:()=>editHand(id,h)},"修改")); };
 function group(name,opts,val){ let v=val; const b=el("div",{cls:"pick",role:"group","aria-label":name}); const p=()=>b.replaceChildren(...opts.map(o=>el("button",{type:"button",cls:o===v?"on":"","aria-pressed":String(o===v),on:()=>{v=o;p()}},o))); p(); return {n:[el("label",{},name),b],get:()=>v,name}; }
 function editHand(id,h={}){
   if(!needMe(()=>editHand(id,h)))return; const day=el("input",{type:"date",id:"hd"}); day.value=h.day||night();
-  const q={evening:group("晚上的藥",YN,h.evening),morning:group("早上的藥",["有吃","沒吃","還沒吃"],h.morning),up:group("半夜起來",["沒有","1–2 次","3 次以上"],h.up),vomit:group("嘔吐",["沒有","有"],h.vomit),dizzy:group("頭暈",["沒有","有"],h.dizzy),fall:group("跌倒",["沒有","有"],h.fall)};
+  const q={evening:group("晚上的藥",YN,h.evening),morning:group("早上的藥",["有吃","沒吃","還沒吃"],h.morning),food:group("營養食品",["有吃","沒吃","還沒吃"],h.food),up:group("半夜起來",["沒有","1–2 次","3 次以上"],h.up),vomit:group("嘔吐",["沒有","有"],h.vomit),dizzy:group("頭暈",["沒有","有"],h.dizzy),fall:group("跌倒",["沒有","有"],h.fall)};
   const num=(i,p)=>{const x=el("input",{type:"number",inputmode:"numeric",id:i,placeholder:p,"aria-label":p});x.value=h[i]||"";return x}, a=num("sys","高壓"),b=num("dia","低壓"),c=num("pulse","心跳"),u=num("sugar","血糖"), note=el("textarea",{id:"hn",maxlength:"500",placeholder:"例如：睡得不錯，早餐吃半個饅頭"}); note.value=h.note||"";
   const err=el("p",{cls:"err",role:"alert"});
   open_(id?"修改交接":"寫交接",el("label",{for:"hd"},"哪一天晚上"),day,...Object.values(q).flatMap(x=>x.n),el("label",{},"血壓、心跳（有量再填）"),el("div",{cls:"three"},a,b,c),el("label",{for:"sugar"},"血糖（有量再填）"),u,el("label",{for:"hn"},"其他要交代的事"),note,err,
@@ -274,7 +274,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="995869c0";
+const VER="56141202";
 async function fresh(){ if(DEMO||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
