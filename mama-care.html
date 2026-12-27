@@ -90,7 +90,7 @@ function fireStore(){
         db.ref(".info/connected").on("value",s=>sync(s.val()?"🟢 已連線，大家會同步看到":"🔴 斷線中，先不要填寫"));
         const fail=()=>sync("🔴 沒有權限讀取，請聯絡美雲");
         for(const p of ["shifts","records","advice","logs"]) db.ref(p).on("value",s=>{S[p]=s.val()||{};ready=true;draw()},fail);
-        for(const [p,n] of [["changes",30],["handover",120]]) db.ref(p).limitToLast(n).on("value",s=>{S[p]=s.val()||{};draw()},fail);
+        for(const [p,n] of [["changes",200],["handover",120]]) db.ref(p).limitToLast(n).on("value",s=>{S[p]=s.val()||{};draw()},fail);
       }); },
     login:p=>firebase.auth().signInWithEmailAndPassword(CONFIG.familyEmail,p),
     async seed(a){ const r=await db.ref('advice').transaction(c=>c===null?a:undefined); if(!r.committed) throw Error('exists'); },
@@ -114,9 +114,12 @@ function draw(){
   $("#panel").replaceChildren(...(ready?({shift:vShift,hand:vHand,log:vLog,med:()=>vAdvice("med"),ltc:()=>vAdvice("ltc")}[tab]()):[]));
 }
 let showCh=false;
-function swaps(){   // 同一人在一小時內改同一天，只留最後結果；改回原樣就不列
-  const out=[]; for(const c of Object.values(S.changes).sort((a,b)=>a.at-b.at)){ const p=[...out].reverse().find(x=>x.day===c.day); if(p&&p.by===c.by&&c.at-p.at<36e5){p.to=c.to;p.at=c.at}else out.push({...c}); }
-  return out.filter(c=>(c.from||"")!==(c.to||"")).sort((a,b)=>b.at-a.at);
+const SWAP_FROM=Date.parse("2026-12-28T05:15:00+08:00");   // 之前是試填，不列
+function swaps(){   // 只列換班：原本有人，後來換人或取消。每天一行，顯示最新一次
+  const m={}; for(const c of Object.values(S.changes).filter(c=>c.at>=SWAP_FROM).sort((a,b)=>a.at-b.at)){
+    if(c.from) m[c.day]={...c}; else if(m[c.day]&&!m[c.day].to) m[c.day]={...c,from:m[c.day].from};   // 取消後又有人補上
+    if(m[c.day]&&m[c.day].from===m[c.day].to) delete m[c.day]; }
+  return Object.values(m).sort((a,b)=>b.at-a.at);
 }
 function vShift(){
   const [y,m]=ym, pre=`${y}-${pad(m+1)}`, first=new Date(y,m,1).getDay(), last=new Date(y,m+1,0).getDate(), g=el("div",{cls:"cal"});
@@ -129,7 +132,7 @@ function vShift(){
   return [el("div",{cls:"nav"},el("button",{on:()=>mv(-1),"aria-label":"上個月"},"‹"),el("h2",{},`${y} 年 ${m+1} 月`),el("button",{on:()=>mv(1),"aria-label":"下個月"},"›")),
     el("p",{cls:"hint",style:"font-size:14px"},"線上面是晚上陪夜的人，線下面是當天的事。🏥看診 🤢不舒服 🩺最高血壓 🩸血糖 👣陪伴 💊用藥 📅行程"),el("p",{cls:"hint"},"👆 點日期看明細，也可以填陪夜的人。每人每月 3 晚（俊宏 2 晚），盡量隔一天一班。"),g,
     el("div",{cls:"cnt"},PEOPLE.map((p,i)=>el("span",{cls:"p"+i},`${p} ${Object.keys(S.shifts).filter(k=>k.startsWith(pre)&&who(k)===p).length}／${GOAL(p)} 晚`))),
-    el("button",{cls:"btn sub",style:"margin:0 0 6px",on:()=>{lm=pre;tab="log";draw();scrollTo(0,0)}},"🔍 查紀錄、複製給醫生"),el("h3",{},"接下來的行程"),...(up.length?up.map(x=>tripCard(x,true)):[el("p",{cls:"hint"},"目前沒有安排。點日期就能新增。")]),el("button",{cls:"btn sub","aria-expanded":String(showCh),on:()=>{showCh=!showCh;draw()}},`最近的換班紀錄（${ch.length}）${showCh?"▲":"▼"}`),...(showCh?(ch.length?ch.map(c=>el("p",{cls:"chg"},el("b",{},nice(c.day)),`${c.from||"空的"} → ${c.to||"空的"}`,el("small",{},`${c.by} ${clock(c.at)}`))):[el("p",{cls:"hint"},"還沒有人改過。")]):[])].filter(Boolean);
+    el("button",{cls:"btn sub",style:"margin:0 0 6px",on:()=>{lm=pre;tab="log";draw();scrollTo(0,0)}},"🔍 查紀錄、複製給醫生"),el("h3",{},"接下來的行程"),...(up.length?up.map(x=>tripCard(x,true)):[el("p",{cls:"hint"},"目前沒有安排。點日期就能新增。")]),...(ch.length?[el("button",{cls:"btn sub","aria-expanded":String(showCh),on:()=>{showCh=!showCh;draw()}},`最近的換班紀錄（${ch.length}）${showCh?"▲":"▼"}`),...(showCh?ch.map(c=>el("p",{cls:"chg"},el("b",{},nice(c.day)),`${c.from} → ${c.to||"取消，沒人陪"}`,el("small",{},`${c.by} ${clock(c.at)}`))):[])]:[])].filter(Boolean);
 }
 const trips=()=>Object.entries(S.records).filter(([,r])=>r&&r.日期).sort((a,b)=>b[1].日期.localeCompare(a[1].日期));
 const SHORT=t=>t.replace(/（.*?）/g,"").split(/[，、 ]/)[0].replace(/醫院.*$/,"");
@@ -270,7 +273,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="73e0daee";
+const VER="3722ff02";
 async function fresh(){ if(DEMO||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
