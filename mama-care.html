@@ -269,5 +269,11 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
   open_("請輸入家人密碼",el("label",{for:"pw"},"只要輸入一次，這支手機會記住"),i,err,el("button",{cls:"btn",on:async()=>{try{await store.login(i.value);close_()}catch(e){err.textContent=/network/.test(e.code||"")?"網路不穩，請再試一次。":"密碼不對，請再試一次。"}}},"進入")); $("#dlg").lastChild.remove(); }
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
+/* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
+const VER="73e0daee";
+async function fresh(){ if(DEMO||document.hidden||$("#dlg").open&&ready)return; try{
+  const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
+  if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
+document.addEventListener("visibilitychange",fresh); fresh(); setInterval(fresh,6e5);
 store=DEMO?demoStore():fireStore(); draw(); store.start(); setInterval(()=>{if(!$("#dlg").open)draw()},60000);
 </script></body></html>
