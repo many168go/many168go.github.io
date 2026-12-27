@@ -140,9 +140,9 @@ const FEEL=["頭暈","吐","跌倒","瘀青","拉肚子","半夜"], feel=t=>{con
 function titles(k,LG){   // 月曆格子裡的短標題：行程、看診、不舒服、血壓優先
   const D_=LG.filter(x=>x[1].day===k).map(x=>x[1]), of=t=>D_.filter(v=>v.type===t), out=[], uniq=a=>[...new Set(a)];
   trips().filter(x=>x[1].日期===k).forEach(([,r])=>out.push(["📅"+(r.去哪裡||"行程"),"t"]));
-  uniq(of("看診").map(v=>SHORT(v.title))).forEach(t=>out.push(["🏥"+t,""])); uniq(of("不舒服").flatMap(v=>feel(v.title))).forEach(t=>out.push(["🤢"+t,"x"]));
+  uniq(of("看診").map(v=>SHORT(v.title))).forEach(t=>out.push(["🏥"+t,""])); uniq(of("不舒服").flatMap(v=>feel(v.title))).forEach(t=>out.push(["🤢"+t,"x"])); const med=of("用藥"), skip=med.some(v=>/沒吃|漏吃/.test(v.title)); if(skip)out.push(["💊沒吃","x"]);
   const bp=of("血壓血糖").filter(v=>v.sys).sort((a,b)=>b.sys-a.sys)[0], su=of("血壓血糖").find(v=>v.sugar); if(bp)out.push([`🩺${bp.sys}`,""]); if(su)out.push(["🩸"+su.sugar,""]);
-  if(of("用藥").length)out.push(["💊用藥",""]); if(of("陪伴外出").length)out.push(["👣陪伴",""]); if(of("三餐").length)out.push(["🍚三餐",""]);
+  if(med.length&&!skip)out.push(["💊用藥",""]); if(of("陪伴外出").length)out.push(["👣陪伴",""]); if(of("三餐").length)out.push(["🍚三餐",""]);
   return out;
 }
 const tripCard=([id,r],full)=>el("div",{cls:"card"},el("div",{cls:"top"},el("b",{},full?`${nice(r.日期)} ${r.時段||""}`:`📅 行程　${r.時段||""}`),r.帶媽媽的人||""),[r.去哪裡,r.說明,r.醫囑內容?"醫囑："+r.醫囑內容:""].filter(Boolean).join("\n"),el("br"),el("button",{on:()=>editTrip(id,r)},"修改"));
@@ -201,7 +201,8 @@ const nums=v=>[v.sys?`血壓 ${v.sys}/${v.dia}`:"",v.pulse?`心跳 ${v.pulse}`:"
 const ORD={早上:"08:01",上午:"09:01",近中午:"11:01",中午:"12:01",白天:"13:01",下午:"14:01",傍晚:"17:01",晚上:"19:01"}, ord=v=>/^\d\d:/.test(v.time)?v.time:ORD[v.time]||"00";
 function allLogs(){   // 紀錄＋交接裡填的血壓和不舒服（交接只看，不重複存）
   const A=Object.entries(S.logs).filter(([,v])=>v&&v.day);
-  for(const h of Object.values(S.handover)){ const b={day:h.day,time:"晚上",who:h.by,src:"交接",auto:true,text:""}, bad=[h.vomit==="有"&&"吐",h.dizzy==="有"&&"頭暈",h.fall==="有"&&"跌倒"].filter(Boolean);
+  for(const h of Object.values(S.handover)){ const b={day:h.day,time:"晚上",who:h.by,src:"交接",auto:true,text:""}, bad=[h.vomit==="有"&&"吐",h.dizzy==="有"&&"頭暈",h.fall==="有"&&"跌倒",h.up==="3 次以上"&&"半夜起來 3 次以上"].filter(Boolean), miss=[h.evening==="沒吃"&&"晚上",h.morning==="沒吃"&&"隔天早上"].filter(Boolean);
+    if(miss.length) A.push(["",{...b,type:"用藥",title:miss.join("、")+"的藥沒吃"}]);
     if(h.sys||h.sugar) A.push(["",{...b,type:"血壓血糖",title:"陪夜時量",sys:h.sys,dia:h.dia,pulse:h.pulse,sugar:h.sugar}]); if(bad.length) A.push(["",{...b,type:"不舒服",title:bad.join("、"),text:h.note||""}]); }
   return A.sort((a,b)=>b[1].day.localeCompare(a[1].day)||ord(a[1]).localeCompare(ord(b[1])));
 }
@@ -273,7 +274,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="3722ff02";
+const VER="995869c0";
 async function fresh(){ if(DEMO||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
