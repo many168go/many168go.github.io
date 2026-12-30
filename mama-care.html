@@ -115,7 +115,7 @@ function draw(){
   $("#me").textContent=me?"我是 "+me:"我是誰？"; [...$("#tabs").children].forEach(b=>b.className=b.dataset.t===(tab==="log"?"shift":tab)?"on":"");
   const n=night(), w=who(n), t=$("#tonight"); t.className="tonight"+(w?"":" no");
   const nx=Object.keys(S.shifts).filter(k=>k>n&&who(k)).sort()[0];
-  t.replaceChildren(...(ready?[el("p",{},"今晚 "+nice(n)),el("b",{},w?`🌙 ${w} 陪夜`:"🌙 還沒有人填"),w?el("p",{},"晚上 7:00–8:00 到，隔天簡單準備早餐，照服員早上 7:00–7:30 會來"):null,el("p",{},`🍚 晚餐：${meal3(n,"晚餐")}　🍳 ${nice(add(n,1))}早餐：${meal3(add(n,1),"早餐")}`),...careOf(key(new Date())).map(([,v])=>el("p",{},`🏠 今天 ${span(v)}　${[v.who,careWhat(v)].filter(Boolean).join("：")}`)),...trips().filter(x=>x[1].日期===key(new Date())).map(([,r])=>el("p",{},`📅 今天：${r.時段||""} ${r.去哪裡||""}（${r.帶媽媽的人||"還沒寫誰帶"}）`)),nx?el("p",{},`下一班：${nice(nx)} ${who(nx)}`):null].filter(Boolean):[el("p",{},"登入後就會看到內容")]));
+  t.replaceChildren(...(ready?[el("p",{},"今晚 "+nice(n)),el("b",{},w?`🌙 ${w} 陪夜`:"🌙 還沒有人填"),w&&!mealSet(add(n,1),"早餐")?el("p",{},"晚上 7:00–8:00 到，隔天簡單準備早餐，照服員早上 7:00–7:30 會來"):null,el("p",{},`🍚 晚餐：${meal3(n,"晚餐")}　🍳 ${nice(add(n,1))}早餐：${meal3(add(n,1),"早餐")}`),...careOf(key(new Date())).map(([,v])=>el("p",{},`🏠 今天 ${span(v)}　${[v.who,careWhat(v)].filter(Boolean).join("：")}`)),...trips().filter(x=>x[1].日期===key(new Date())).map(([,r])=>el("p",{},`📅 今天：${r.時段||""} ${r.去哪裡||""}（${r.帶媽媽的人||"還沒寫誰帶"}）`)),nx?el("p",{},`下一班：${nice(nx)} ${who(nx)}`):null].filter(Boolean):[el("p",{},"登入後就會看到內容")]));
   $("#panel").replaceChildren(...(ready?({shift:vShift,hand:vHand,log:vLog,med:()=>vAdvice("med"),ltc:()=>vAdvice("ltc")}[tab]()):[]));
 }
 let showCh=false;
@@ -155,17 +155,32 @@ const tripCard=([id,r],full)=>el("div",{cls:"card"},el("div",{cls:"top"},el("b",
 function vDay(k){
   const w=who(k), s=S.shifts[k]||{}, T=trips().filter(x=>x[1].日期===k), H=Object.entries(S.handover).filter(x=>x[1].day===k), L=allLogs().filter(x=>x[1].day===k&&!x[1].auto);
   open_(`${D(k).getFullYear()} 年 ${nice(k)}`,el("div",{cls:"card auto"},el("b",{},w?`🌙 晚上 ${w} 陪夜`:"🌙 晚上還沒有人陪"),s.note?"\n📌 "+s.note:"",s.src?el("small",{},"\n來源："+s.src):"",el("br"),el("button",{on:()=>editShift(k)},w?"改陪夜的人":"填陪夜的人")),
-    k>=key(new Date())?mealCard(k):null,...careOf(k).map(careCard),...T.map(x=>tripCard(x)),...L.map(logCard),...H.map(handCard),!T.length&&!L.length&&!H.length&&!careOf(k).length?el("p",{cls:"hint"},"這一天還沒有紀錄。"):null,
+    k>=key(new Date())||S.care["meal-"+k]?mealCard(k):null,...careOf(k).map(careCard),...T.map(x=>tripCard(x)),...L.map(logCard),...H.map(handCard),!T.length&&!L.length&&!H.length&&!careOf(k).length?el("p",{cls:"hint"},"這一天還沒有紀錄。"):null,
     el("div",{cls:"two"},el("button",{cls:"btn sub",on:()=>editTrip(undefined,{日期:k})},"📅 加行程"),el("button",{cls:"btn sub",on:()=>editLog(undefined,{day:k})},"✏️ 記一筆")),el("button",{cls:"btn sub",on:()=>editCare(undefined,{day:k})},"🏠 加 1966 時間"));
   $("#dlg").lastChild.textContent="關閉";
 }
 /* ===== 1966 來的時間 ===== */
 const hm=t=>(t||"").replace(/^0/,""), span=v=>hm(v.start)+(v.end?"–"+hm(v.end):""), WHAT=["盯吃藥","買早餐","沒人陪夜才買早餐","買晚餐","沒人陪夜才買晚餐","陪伴","洗澡","日照"];
 const careOf=k=>Object.entries(S.care).filter(([,v])=>v&&v.day===k&&v.what).sort((a,b)=>(a[1].start||"").localeCompare(b[1].start||""));
-const careList=v=>v.what.map(x=>{ const m={沒人陪夜才買早餐:["早餐",add(v.day,-1)],沒人陪夜才買晚餐:["晚餐",v.day]}[x]; if(!m) return x; const w=who(m[1]); return w?`${m[0]}由${w}準備`:"買"+m[0]; });   // 前一晚有人陪，早餐就由那個人準備，換班會自動跟著變
+const MEALS=["早餐","中餐","晚餐"], mealSet=(k,m)=>((S.care["meal-"+k]||{}).meals||{})[m]||"";   // 家人手動改的三餐
+const careList=(v,raw)=>v.what.map(x=>{ const m={沒人陪夜才買早餐:["早餐",add(v.day,-1)],沒人陪夜才買晚餐:["晚餐",v.day]}[x]; if(!m) return x; const o=raw?"":mealSet(v.day,m[0]); if(o) return v.who&&o.includes(v.who)?"買"+m[0]:`${m[0]}：${o}`; const w=who(m[1]); return w?`${m[0]}由${w}準備`:"買"+m[0]; });   // 前一晚有人陪，早餐就由那個人準備，換班會自動跟著變
 /* 三餐誰準備：有人陪夜→陪夜的人；沒人陪夜→1966 有來買；都沒有→提醒家人安排 */
-const meal3=(k,m)=>{ const w=who(m==="早餐"?add(k,-1):k), c=careOf(k).map(x=>x[1]).find(v=>careList(v).includes("買"+m)); return w?w+"準備":c?(c.who||"1966")+"買":D(k).getDay()===0?"要家人安排":"1966"; };
-const mealCard=k=>el("div",{cls:"card meals"},el("b",{},"🍚 三餐"),...[["早餐",meal3(k,"早餐")],["中餐","叫外送"],["晚餐",meal3(k,"晚餐")]].map(([n,t])=>el("div",{cls:t==="要家人安排"?"ng":""},`${n}：${t}`)));
+const autoMeal=(k,m)=>{ if(m==="中餐") return "叫外送"; const w=who(m==="早餐"?add(k,-1):k), c=careOf(k).map(x=>x[1]).find(v=>careList(v,true).includes("買"+m)); return w?w+"準備":c?(c.who||"1966")+"買":D(k).getDay()===0?"要家人安排":"1966"; };
+const meal3=(k,m)=>mealSet(k,m)||autoMeal(k,m);
+const mealCard=k=>el("div",{cls:"card meals"},el("b",{},"🍚 三餐"),...MEALS.map(n=>{const t=meal3(k,n);return el("div",{cls:t==="要家人安排"?"ng":""},`${n}：${t}`)}),el("button",{on:()=>editMeal(k)},"修改"));
+function editMeal(k){
+  if(!needMe(()=>editMeal(k)))return; const helper=[...new Set(Object.values(S.care).filter(v=>v&&v.who).map(v=>v.who))][0]||"1966", err=el("p",{cls:"err",role:"alert"}), inp={}, orig={};
+  const box=MEALS.map((m,i)=>{ const x=inp[m]=el("input",{type:"text",id:"m"+i,maxlength:"40"}); x.value=orig[m]=meal3(k,m); const auto=autoMeal(k,m);
+    return el("div",{cls:"ask"},el("label",{for:"m"+i},m),x,el("div",{cls:"chips",style:"margin-top:8px"},...[...new Set([auto,helper+"買","叫外送",me+"準備"])].map(o=>el("button",{type:"button",on:()=>{x.value=o}},o)))); });
+  const wk="星期"+WK[D(k).getDay()], sc=el("select",{id:"ms"}); ["只改這一天",`這個月剩下的每個${wk}`,"這個月剩下的每一天"].forEach(o=>sc.append(el("option",{},o)));
+  open_(`${nice(k)} 三餐`,el("p",{cls:"hint"},"點下面的選項，或自己打字，例如：美紅帶便當。"),...box,el("label",{for:"ms"},"改哪幾天"),sc,err,
+    el("button",{cls:"btn",on:async()=>{ const ch=MEALS.filter(m=>inp[m].value.trim()!==orig[m]), out={}; if(!ch.length&&!sc.selectedIndex){close_();return}
+      const use=ch.length?ch:MEALS.filter(m=>mealSet(k,m));
+      for(let d=k;d.slice(0,7)===k.slice(0,7);d=add(d,1)){ if(sc.selectedIndex===0&&d!==k)break; if(sc.selectedIndex===1&&D(d).getDay()!==D(k).getDay())continue;
+        const o={...((S.care["meal-"+d]||{}).meals||{})}; for(const m of use){ const t=inp[m].value.trim(); if(!t||t===autoMeal(k,m)) delete o[m]; else o[m]=t; }   // 跟班表一樣就不另外記，換班會自動跟著變
+        out["meal-"+d]=Object.keys(o).length?{day:d,meals:o,by:me,at:Date.now()}:null; }
+      try{ await store.multi("care",out); close_(); toast("✅ 已存好"); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"));
+}
 const careWhat=v=>careList(v).join("、");
 const careShort=v=>{const L=careList(v); for(const [a,b] of [["日照","日照"],["買早餐","早餐"],["買晚餐","晚餐"],["陪伴","陪伴"],["洗澡","洗澡"],["盯吃藥","吃藥"]]) if(L.includes(a)) return b; return "";};
 const careCard=([id,v])=>el("div",{cls:"card care"},el("div",{cls:"top"},el("b",{},"🏠 1966　"+span(v)),v.who||""),careWhat(v),v.note?el("div",{},v.note):"",v.src?el("small",{},"\n來源："+v.src):"",el("br"),el("button",{on:()=>editCare(id,v)},"修改"));
@@ -369,7 +384,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="3a18121f";
+const VER="86d976e1";
 async function fresh(){ if(DEMO||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
