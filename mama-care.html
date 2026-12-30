@@ -46,7 +46,7 @@ input,select,textarea{width:100%;min-height:48px;border:1.5px solid #a9c4c4;bord
 .chg{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:8px 4px;border-bottom:1px solid #dfe9e9;font-size:16px}.chg b{color:var(--t)}.chg small{margin-left:auto;color:var(--g);font-size:13px}
 .ng{color:var(--r);font-weight:700}.wait{color:#8a5200;font-weight:700}.ok{color:#256b3a}
 .day u.h{color:#5b3a91;font-size:11.5px;letter-spacing:-.3px}.day u.h span{white-space:nowrap}.day u.h span+span{margin-left:2px}.care{border-left-color:#7a55b5}.care b{color:#5b3a91}
-.easy{background:#e8f5f1;border:2px solid #9fcfc3;border-radius:12px;padding:12px 14px;margin:0 0 12px;line-height:1.6}.easy ol{margin:6px 0 0;padding-left:1.4em}.easy li{margin:4px 0}
+.err.soft{color:#1a6b6b;background:#e8f5f1;border-radius:10px;padding:10px 12px}.easy{background:#e8f5f1;border:2px solid #9fcfc3;border-radius:12px;padding:12px 14px;margin:0 0 12px;line-height:1.6}.easy ol{margin:6px 0 0;padding-left:1.4em}.easy li{margin:4px 0}
 .ask{padding:8px 0;border-bottom:1px solid #e6eeee}.ask label{margin-top:0}.ask textarea{margin-top:8px;min-height:64px}.how{margin:2px 0 8px;font-size:15px;line-height:1.5;color:#4d6263}.more{margin-top:10px;padding:10px;background:#fff6e8;border-radius:10px}.more[hidden]{display:none}.more small{display:block;margin-bottom:6px;font-weight:700}.pick.chips{grid-template-columns:1fr 1fr}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.err{color:var(--r);font-weight:600;margin-top:8px}
@@ -241,11 +241,11 @@ const CHECK=[["晚上的藥","evening","有吃"],["早上的藥","morning","有�
 const handCard=([id,h])=>{ const X=CHECK.filter(([,k])=>h[k]&&!FINE.includes(h[k])), red=X.filter(([,k])=>k!=="food"&&!SOFT.includes(h[k]));   // 只寫有狀況的，正常的不列
   const vit=[h.sys?`血壓：${h.sys}/${h.dia}`:"",h.pulse?`心跳：${h.pulse}`:"",h.sugar?`血糖：${h.sugar}`:""].filter(Boolean).join("　");
   return el("div",{cls:"card"+(red.length?" bad":"")},el("div",{cls:"top"},el("b",{},"✏️ 交接　"+nice(h.day)+" 晚上"),`${h.by}　${clock(h.at)}`),
-    ...X.map(([n,k])=>el("div",{cls:h[k]==="還沒吃"?"wait":"ng"},(h[k]==="還沒吃"?"⏳ ":"❗ ")+n+(h[k]==="有"?"":"："+h[k])+(det(h,k)?(h[k]==="有"?"：":"，")+det(h,k):""))),el("div",{cls:"ok"},X.length?"✅ 其他正常":"✅ 都正常"),vit?el("div",{},vit):"",h.note?el("div",{},h.note):"",el("button",{on:()=>editHand(id,h)},"修改")); };
+    ...X.map(([n,k])=>el("div",{cls:h[k]==="還沒吃"?"wait":"ng"},(h[k]==="還沒吃"?"⏳ ":"❗ ")+n+(h[k]==="有"?"":"："+h[k])+(det(h,k)?(h[k]==="有"?"：":"，")+det(h,k):""))),el("div",{cls:"ok"},h.left?(X.length?"✅ 其他有寫到的都正常":"✅ 有寫到的都正常"):X.length?"✅ 其他正常":"✅ 都正常"),vit?el("div",{},vit):"",h.note?el("div",{},h.note):"",el("button",{on:()=>editHand(id,h)},"修改")); };
 function group(name,opts,val,cb){ let v=val; const b=el("div",{cls:"pick",role:"group","aria-label":name,style:opts.length===4?"grid-template-columns:1fr 1fr":""}); const p=()=>b.replaceChildren(...opts.map(o=>el("button",{type:"button",cls:o===v?"on":"","aria-pressed":String(o===v),on:()=>{v=o;p();if(cb)cb()}},o))); p(); return {n:[el("label",{},name),b],get:()=>v,set:x=>{v=x;p()},name}; }
 function editHand(id,h={}){
   if(!needMe(()=>editHand(id,h)))return; let sure=false; const day=el("input",{type:"date",id:"hd"}); day.value=h.day||(new Date().getHours()<18?add(key(new Date()),-1):key(new Date()));  // 晚上 6 點前寫，都算昨晚
-  let meal=(h.meal||"").split("、").filter(Boolean); const mb=el("div",{cls:"pick",role:"group","aria-label":"吃飯幫了什麼"}), mp=()=>mb.replaceChildren(...[...MEAL,MEAL0].map(o=>{const on=meal.includes(o);return el("button",{type:"button",cls:on?"on":"","aria-pressed":String(on),on:()=>{ meal=on?meal.filter(x=>x!==o):o===MEAL0?[o]:[...meal.filter(x=>x!==MEAL0),o]; mp(); }},o)})); mp();
+  let skip="", meal=(h.meal||"").split("、").filter(Boolean); const mb=el("div",{cls:"pick",role:"group","aria-label":"吃飯幫了什麼"}), mp=()=>mb.replaceChildren(...[...MEAL,MEAL0].map(o=>{const on=meal.includes(o);return el("button",{type:"button",cls:on?"on":"","aria-pressed":String(on),on:()=>{ meal=on?meal.filter(x=>x!==o):o===MEAL0?[o]:[...meal.filter(x=>x!==MEAL0),o]; mp(); }},o)})); mp();
   const mealBox=el("div",{cls:"ask"},el("label",{},"媽媽吃飯，你幫了什麼？（可以選好幾個）"),el("p",{cls:"how"},"💬 先分好一份，剩的收起來，說：「飯好了，我們一起吃。」"),mb);
   const Q=([k,name,ask,how,ch,eg],opts)=>{ let pick=(h[k+"_c"]||"").split("、").filter(Boolean);
     const t=el("textarea",{id:"t_"+k,maxlength:"200",placeholder:"其他（可以不寫）。"+eg,"aria-label":name+"，其他"}); t.value=h[k+"_t"]||"";
@@ -255,15 +255,17 @@ function editHand(id,h={}){
   const q=[...BODY.map(a=>Q(a,a[0]==="up"?["沒有","1–2 次","3 次以上"]:YES)),...TALK.map(a=>Q(a,TA)),...ASKS.map(a=>Q(a,YES)),...TASK.map(a=>Q(a,TB))], by=a=>q.find(x=>x.k===a[0]).box;
   const num=(i,p)=>{const x=el("input",{type:"number",inputmode:"numeric",id:i,placeholder:p,"aria-label":p});x.value=h[i]||"";return x}, a=num("sys","高壓"),b=num("dia","低壓"),c=num("pulse","心跳"),u=num("sugar","血糖"), note=el("textarea",{id:"hn",maxlength:"500",placeholder:"例如：睡得不錯，早餐吃半個饅頭"}); note.value=h.note||"";
   const err=el("p",{cls:"err",role:"alert"});
-  open_(id?"修改交接":"寫交接",el("div",{cls:"easy"},el("b",{},"題目看起來多，其實很快 👌"),el("ol",{},el("li",{},"不用每題都問媽媽，大部分用看的就好。一直問，她會煩、會慌。"),el("li",{},"先點有發生的，其他先跳過。"),el("li",{},"吃飯那題要自己點。"),el("li",{},"滑到下面，按「剩下的都選『沒有／沒問／沒看』」，再按「儲存」。"))),el("label",{for:"hd"},"哪一天晚上"),day,el("h3",{},"昨晚的身體狀況"),...BODY.map(by),el("h3",{},"聊天時順口問媽媽"),el("p",{cls:"hint"},"像聊天一樣問，不要像考試。答錯不用糾正，可以說「沒關係，我陪您」。她累了或心情不好，就選「今天沒問」。"),...TALK.map(by),...ASK.flatMap(([t,L])=>[el("h3",{},t),t===ASK[0][0]?mealBox:null,...L.map(by)]),el("h3",{},"平常的事，媽媽自己會嗎？"),el("p",{cls:"hint"},"有看到、有問到的再選就好，其他選「今天沒看」。"),...TASK.map(by),
+  open_(id?"修改交接":"寫交接",el("div",{cls:"easy"},el("b",{},"題目看起來多，其實很快 👌"),el("ol",{},el("li",{},"不用每題都問媽媽，大部分用看的就好。一直問，她會煩、會慌。"),el("li",{},"先點有發生的，其他請儘量寫完。無法寫完的話，先跳過也沒關係。"),el("li",{},"確定剩下的都沒有發生，可以滑到下面按「剩下的都選『沒有／沒問／沒看』」，一次選好。"),el("li",{},"最後按「儲存」。沒寫完也可以存，之後按「修改」再補。"))),el("label",{for:"hd"},"哪一天晚上"),day,el("h3",{},"昨晚的身體狀況"),...BODY.map(by),el("h3",{},"聊天時順口問媽媽"),el("p",{cls:"hint"},"像聊天一樣問，不要像考試。答錯不用糾正，可以說「沒關係，我陪您」。她累了或心情不好，就選「今天沒問」。"),...TALK.map(by),...ASK.flatMap(([t,L])=>[el("h3",{},t),t===ASK[0][0]?mealBox:null,...L.map(by)]),el("h3",{},"平常的事，媽媽自己會嗎？"),el("p",{cls:"hint"},"有看到、有問到的再選就好，其他選「今天沒看」。"),...TASK.map(by),
     el("button",{cls:"btn sub",type:"button",on:()=>{ q.forEach(x=>{ if(!x.get()) x.set(TASK.some(a=>a[0]===x.k)?"今天沒看":TALK.some(a=>a[0]===x.k)?"今天沒問":"沒有"); x.show(); }); err.textContent=""; }},"剩下的都選「沒有／沒問／沒看」"),el("label",{},"血壓、心跳（有量再填）"),el("div",{cls:"three"},a,b,c),el("label",{for:"sugar"},"血糖（有量再填）"),u,el("label",{for:"hn"},"其他要交代的事"),note,err,
-    el("button",{cls:"btn",on:async()=>{ const miss=q.filter(x=>!x.get()).map(x=>x.name).concat(meal.length?[]:["吃飯幫了什麼"]), blank=q.filter(x=>BAD.includes(x.get())&&!BODY.some(a=>a[0]===x.k)&&!x.chips().length&&!x.t.value.trim());
-      if(!day.value||miss.length){err.textContent="還沒選："+(day.value?"":"日期、")+miss.join("、");return}
+    el("button",{cls:"btn",on:async()=>{ err.className="err"; const miss=q.filter(x=>!x.get()).map(x=>x.name).concat(meal.length?[]:["吃飯幫了什麼"]), blank=q.filter(x=>BAD.includes(x.get())&&!BODY.some(a=>a[0]===x.k)&&!x.chips().length&&!x.t.value.trim());
+      if(!day.value){err.textContent="請選日期。";return}
+      if(miss.length===q.length+1){err.textContent="還沒有選任何一題。";return}
       if(blank.length){err.textContent="請選一下怎麼了："+blank.map(x=>x.name).join("、");blank[0].box.scrollIntoView({block:"center"});return}
       if(!!a.value!==!!b.value||(a.value&&(+a.value<60||+a.value>260||+b.value<30||+b.value>160||+b.value>=+a.value))){err.textContent="血壓數字怪怪的，請再看一次（左邊高壓、右邊低壓）。";return}
+      if(miss.length&&skip!==miss.join()){skip=miss.join();err.className="err soft";err.textContent="謝謝您 😊 "+(miss.length===1&&!meal.length?"「媽媽吃飯，你幫了什麼？」也可以點一下。":"剩下的如果都沒有，可以按上面的「剩下的都選『沒有／沒問／沒看』」。")+"想先存起來，再按一次「儲存」就好。";return}
       const v={day:day.value,by:h.by||me,at:h.at||Date.now(),sys:a.value,dia:b.value,pulse:c.value,sugar:u.value,note:note.value.trim()}; if(id){v.editBy=me;v.editAt=Date.now()} for(const k of ["evening","morning","food"]) if(h[k])v[k]=h[k];   // 舊紀錄的藥和營養食品保留
-      v.meal=[...MEAL,MEAL0].filter(o=>meal.includes(o)).join("、");
-      for(const x of q){ v[x.k]=x.get(); if(!x.more.hidden){ if(x.chips().length)v[x.k+"_c"]=x.chips().join("、"); if(x.t.value.trim())v[x.k+"_t"]=x.t.value.trim(); } }
+      if(meal.length)v.meal=[...MEAL,MEAL0].filter(o=>meal.includes(o)).join("、"); v.left=miss.length;   // 沒寫的不算「沒有」
+      for(const x of q){ if(x.get())v[x.k]=x.get(); if(!x.more.hidden){ if(x.chips().length)v[x.k+"_c"]=x.chips().join("、"); if(x.t.value.trim())v[x.k+"_t"]=x.t.value.trim(); } }
       try{ await(id?store.set("handover",id,v):store.push("handover",v)); close_(); toast("✅ 已存好，謝謝"); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"),
     id?el("button",{cls:"btn del",on:()=>{ if(!sure){sure=true;err.textContent="再按一次「刪除」就會刪掉，不能復原。";return} store.set("handover",id,null).then(()=>{close_();toast("已刪除")}).catch(()=>err.textContent="沒有刪成功，請再按一次。") }},"刪除這筆"):null);
 }
@@ -364,7 +366,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="83bd2ed0";
+const VER="30063b21";
 async function fresh(){ if(DEMO||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
