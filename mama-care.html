@@ -45,6 +45,9 @@ input,select,textarea{width:100%;min-height:48px;border:1.5px solid #a9c4c4;bord
 .tag{display:inline-block;border-radius:6px;padding:0 8px;font-size:14px;background:var(--tl);color:var(--td);margin-right:6px}.tag.q{background:#ffe6bf;color:#6b4300}.num{font-size:20px;font-weight:700}
 .chg{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:8px 4px;border-bottom:1px solid #dfe9e9;font-size:16px}.chg b{color:var(--t)}.chg small{margin-left:auto;color:var(--g);font-size:13px}
 .ng{color:var(--r);font-weight:700}.wait{color:#8a5200;font-weight:700}.ok{color:#256b3a}
+.day u.h{color:#5b3a91;font-size:11.5px;letter-spacing:-.3px}.day u.h span{white-space:nowrap}.day u.h span+span{margin-left:2px}.care{border-left-color:#7a55b5}.care b{color:#5b3a91}
+.easy{background:#e8f5f1;border:2px solid #9fcfc3;border-radius:12px;padding:12px 14px;margin:0 0 12px;line-height:1.6}.easy ol{margin:6px 0 0;padding-left:1.4em}.easy li{margin:4px 0}
+.ask{padding:8px 0;border-bottom:1px solid #e6eeee}.ask label{margin-top:0}.ask textarea{margin-top:8px;min-height:64px}.how{margin:2px 0 8px;font-size:15px;line-height:1.5;color:#4d6263}.more{margin-top:10px;padding:10px;background:#fff6e8;border-radius:10px}.more[hidden]{display:none}.more small{display:block;margin-bottom:6px;font-weight:700}.pick.chips{grid-template-columns:1fr 1fr}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.err{color:var(--r);font-weight:600;margin-top:8px}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--td);color:#fff;padding:12px 20px;border-radius:12px;max-width:90vw;display:none;z-index:9}
@@ -70,7 +73,7 @@ const add=(k,n)=>{const d=D(k);d.setDate(d.getDate()+n);return key(d)}, nice=k=>
 const clock=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const night=()=>{const d=new Date();d.setHours(d.getHours()-6);return key(d)};   // 早上6點前算前一晚
 const mem={get(k){try{return localStorage.getItem(k)}catch(e){return this[k]||null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){this[k]=v}}};
-let S={shifts:{},changes:{},handover:{},records:{},advice:{},logs:{}}, tab="shift", ym, me=mem.get("care_me")||"", ready=false;
+let S={shifts:{},changes:{},handover:{},records:{},advice:{},logs:{},care:{}}, tab="shift", ym, me=mem.get("care_me")||"", ready=false;
 {const d=new Date();ym=[d.getFullYear(),d.getMonth()];}
 
 /* ===== 資料存取 ===== */
@@ -79,6 +82,7 @@ function demoStore(){
   let id=0; const cb=()=>{ready=true;draw()};
   return { start(){ SEED.forEach((x,i)=>S.advice["s"+String(i).padStart(3,"0")]={page:x[0],group:x[1],title:x[2],text:x[3],src:x[4],at:0}); for(const p in LOGS) Object.assign(S[p],LOGS[p]); sync("🟡 試用模式：可以隨意按，不會存檔"); cb(); },
     push(p,v){S[p]["d"+(Date.now()*100+id++)]=v;cb();return Promise.resolve()}, set(p,k,v){if(v===null)delete S[p][k];else S[p][k]=v;cb();return Promise.resolve()},
+    multi(p,o){for(const k in o)if(o[k]===null)delete S[p][k];else S[p][k]=o[k];cb();return Promise.resolve()},
     async swapIf(k,old,v){ if(((S.shifts[k]||{}).at||0)!==old) return false; S.shifts[k]=v; cb(); return true; } };
 }
 function fireStore(){
@@ -90,13 +94,13 @@ function fireStore(){
       firebase.auth().onAuthStateChanged(u=>{ if(!u){ ready=false; sync("🔒 請輸入家人密碼"); draw(); askPass(); return; }
         db.ref(".info/connected").on("value",s=>sync(s.val()?"🟢 已連線，大家會同步看到":"🔴 斷線中，先不要填寫"));
         const fail=()=>sync("🔴 沒有權限讀取，請聯絡美雲");
-        for(const p of ["shifts","records","advice","logs"]) db.ref(p).on("value",s=>{S[p]=s.val()||{};ready=true;draw()},fail);
+        for(const p of ["shifts","records","advice","logs","care"]) db.ref(p).on("value",s=>{S[p]=s.val()||{};ready=true;draw()},fail);
         for(const [p,n] of [["changes",200],["handover",120]]) db.ref(p).limitToLast(n).on("value",s=>{S[p]=s.val()||{};draw()},fail);
       }); },
     login:p=>firebase.auth().signInWithEmailAndPassword(CONFIG.familyEmail,p),
     async seed(a){ const r=await db.ref('advice').transaction(c=>c===null?a:undefined); if(!r.committed) throw Error('exists'); },
     async seedAll(j){ for(const p of ['shifts','records','advice','logs']){ const r=await db.ref(p).transaction(c=>({...(j[p]||{}),...(c||{})})); if(!r.committed) throw Error('no'); } },
-    push:(p,v)=>db.ref(p).push(v), set:(p,k,v)=>db.ref(p+"/"+k).set(v),
+    push:(p,v)=>db.ref(p).push(v), set:(p,k,v)=>db.ref(p+"/"+k).set(v), multi:(p,o)=>db.ref(p).update(o),
     async swapIf(k,old,v){ const r=await db.ref("shifts/"+k).transaction(c=>((c||{}).at||0)===old?v:undefined); return r.committed; } };
 }
 const sync=t=>$("#sync").textContent=t;
@@ -111,7 +115,7 @@ function draw(){
   $("#me").textContent=me?"我是 "+me:"我是誰？"; [...$("#tabs").children].forEach(b=>b.className=b.dataset.t===(tab==="log"?"shift":tab)?"on":"");
   const n=night(), w=who(n), t=$("#tonight"); t.className="tonight"+(w?"":" no");
   const nx=Object.keys(S.shifts).filter(k=>k>n&&who(k)).sort()[0];
-  t.replaceChildren(...(ready?[el("p",{},"今晚 "+nice(n)),el("b",{},w?`🌙 ${w} 陪夜`:"🌙 還沒有人填"),w?el("p",{},"晚上 7:00–8:00 到，隔天簡單準備早餐，照服員早上 7:00–7:30 會來"):null,el("p",{},`🍳 ${nice(add(n,1))}早餐：${breakfast(n)}　🍚 晚餐：1966`),...trips().filter(x=>x[1].日期===key(new Date())).map(([,r])=>el("p",{},`📅 今天：${r.時段||""} ${r.去哪裡||""}（${r.帶媽媽的人||"還沒寫誰帶"}）`)),nx?el("p",{},`下一班：${nice(nx)} ${who(nx)}`):null].filter(Boolean):[el("p",{},"登入後就會看到內容")]));
+  t.replaceChildren(...(ready?[el("p",{},"今晚 "+nice(n)),el("b",{},w?`🌙 ${w} 陪夜`:"🌙 還沒有人填"),w?el("p",{},"晚上 7:00–8:00 到，隔天簡單準備早餐，照服員早上 7:00–7:30 會來"):null,el("p",{},`🍳 ${nice(add(n,1))}早餐：${breakfast(n)}　🍚 晚餐：${(careOf(key(new Date())).map(x=>x[1]).find(v=>v.what.includes("買晚餐"))||{}).who||"1966"}`),...careOf(key(new Date())).map(([,v])=>el("p",{},`🏠 今天 ${span(v)}　${[v.who,careWhat(v)].filter(Boolean).join("：")}`)),...trips().filter(x=>x[1].日期===key(new Date())).map(([,r])=>el("p",{},`📅 今天：${r.時段||""} ${r.去哪裡||""}（${r.帶媽媽的人||"還沒寫誰帶"}）`)),nx?el("p",{},`下一班：${nice(nx)} ${who(nx)}`):null].filter(Boolean):[el("p",{},"登入後就會看到內容")]));
   $("#panel").replaceChildren(...(ready?({shift:vShift,hand:vHand,log:vLog,med:()=>vAdvice("med"),ltc:()=>vAdvice("ltc")}[tab]()):[]));
 }
 let showCh=false;
@@ -125,13 +129,13 @@ function swaps(){   // 只列換班：原本有人，後來換人或取消。每
 function vShift(){
   const [y,m]=ym, pre=`${y}-${pad(m+1)}`, first=new Date(y,m,1).getDay(), last=new Date(y,m+1,0).getDate(), g=el("div",{cls:"cal"});
   [...WK].forEach(w=>g.append(el("div",{cls:"wd"},w))); for(let i=0;i<first;i++) g.append(el("span")); const LG=allLogs();
-  for(let i=1;i<=last;i++){ const k=`${pre}-${pad(i)}`, w=who(k), s=S.shifts[k]||{}, ts=titles(k,LG);
-    g.append(el("button",{cls:`day ${ts.length?"full":""} ${k===night()?"today":""}`,on:()=>vDay(k),"aria-label":`${nice(k)} ${w||"沒有排班"}${ts.length?"，"+ts.map(x=>x[0]).join("、"):""}，按一下看明細`},el("i",{},String(i)),w?el("b",{cls:"p"+PEOPLE.indexOf(w)},el("span",{},"陪夜"),w):el("small",{},k<night()?"":"可填"),s.note?el("em",{},"📌"+s.note):null,...ts.slice(0,ts.length>5?4:5).map(x=>{const c=[...x[0]];return el("u",{cls:x[1]},el("s",{},c[0]),c.slice(1).join(""))}),ts.length>5?el("u",{cls:"m"},`還有 ${ts.length-4} 項`):null)); }
+  for(let i=1;i<=last;i++){ const k=`${pre}-${pad(i)}`, w=who(k), s=S.shifts[k]||{}, ts=titles(k,LG), cs=careOf(k);
+    g.append(el("button",{cls:`day ${ts.length||cs.length?"full":""} ${k===night()?"today":""}`,on:()=>vDay(k),"aria-label":`${nice(k)} ${w||"沒有排班"}${ts.length?"，"+ts.map(x=>x[0]).join("、"):""}${cs.length?"，1966："+cs.map(([,v])=>span(v)+careWhat(v)).join("、"):""}，按一下看明細`},el("i",{},String(i)),w?el("b",{cls:"p"+PEOPLE.indexOf(w)},el("span",{},"陪夜"),w):el("small",{},k<night()?"":"可填"),s.note?el("em",{},"📌"+s.note):null,...ts.slice(0,ts.length>5?4:5).map(x=>{const c=[...x[0]];return el("u",{cls:x[1]},el("s",{},c[0]),c.slice(1).join(""))}),ts.length>5?el("u",{cls:"m"},`還有 ${ts.length-4} 項`):null,...cs.map(([,v])=>el("u",{cls:"h"},el("span",{},el("s",{},"🏠"),hm(v.start)),el("span",{},careShort(v)))))); }
   const up=trips().filter(x=>x[1].日期>=key(new Date())).reverse().slice(0,8);
   const mv=n=>{const d=new Date(y,m+n,1);ym=[d.getFullYear(),d.getMonth()];draw()};
   const ch=swaps().slice(0,10);
   return [el("div",{cls:"nav"},el("button",{on:()=>mv(-1),"aria-label":"上個月"},"‹"),el("h2",{},`${y} 年 ${m+1} 月`),el("button",{on:()=>mv(1),"aria-label":"下個月"},"›")),
-    el("p",{cls:"hint",style:"font-size:14px"},"線上面是晚上陪夜的人，線下面是當天的事。🏥看診 🤢不舒服 🩺最高血壓 🩸血糖 👣陪伴 💊用藥 📅行程"),el("p",{cls:"hint"},"👆 點日期看明細，也可以填陪夜的人。每人每月 3 晚（俊宏 2 晚），盡量隔一天一班。"),g,
+    el("p",{cls:"hint",style:"font-size:14px"},"線上面是晚上陪夜的人，線下面是當天的事。🏥看診 🤢不舒服 🩺最高血壓 🩸血糖 👣陪伴 💊用藥 📋1966狀況 📅行程 🏠1966來的時間"),el("p",{cls:"hint"},"👆 點日期看明細，也可以填陪夜的人。每人每月 3 晚（俊宏 2 晚），盡量隔一天一班。"),g,
     el("div",{cls:"cnt"},PEOPLE.map((p,i)=>el("span",{cls:"p"+i},`${p} ${Object.keys(S.shifts).filter(k=>k.startsWith(pre)&&who(k)===p).length}／${GOAL(p)} 晚`))),
     el("button",{cls:"btn sub",style:"margin:0 0 6px",on:()=>{lm=pre;tab="log";draw();scrollTo(0,0)}},"🔍 查紀錄、複製給醫生"),el("h3",{},"接下來的行程"),...(up.length?up.map(x=>tripCard(x,true)):[el("p",{cls:"hint"},"目前沒有安排。點日期就能新增。")]),...(ch.length?[el("button",{cls:"btn sub","aria-expanded":String(showCh),on:()=>{showCh=!showCh;draw()}},`最近的換班紀錄（${ch.length}）${showCh?"▲":"▼"}`),...(showCh?ch.map(c=>el("p",{cls:"chg"},el("b",{},nice(c.day)),`${c.from} → ${c.to||"取消，沒人陪"}`,el("small",{},`${c.by} ${clock(c.at)}`))):[])]:[])].filter(Boolean);
 }
@@ -142,6 +146,7 @@ function titles(k,LG){   // 月曆格子裡的短標題：行程、看診、不�
   const D_=LG.filter(x=>x[1].day===k).map(x=>x[1]), of=t=>D_.filter(v=>v.type===t), out=[], uniq=a=>[...new Set(a)];
   trips().filter(x=>x[1].日期===k).forEach(([,r])=>out.push(["📅"+(r.去哪裡||"行程"),"t"]));
   uniq(of("看診").map(v=>SHORT(v.title))).forEach(t=>out.push(["🏥"+t,""])); uniq(of("不舒服").flatMap(v=>feel(v.title))).forEach(t=>out.push(["🤢"+t,"x"])); const med=of("用藥"), skip=med.some(v=>/沒吃|漏吃/.test(v.title)); if(skip)out.push(["💊沒吃","x"]);
+  const c6=of("1966 狀況").reduce((n,v)=>n+(v.n||1),0); if(c6)out.push([`📋${c6}項`,"x"]);
   const bp=of("血壓血糖").filter(v=>v.sys).sort((a,b)=>b.sys-a.sys)[0], su=of("血壓血糖").find(v=>v.sugar); if(bp)out.push([`🩺${bp.sys}`,""]); if(su)out.push(["🩸"+su.sugar,""]);
   if(med.length&&!skip)out.push(["💊用藥",""]); if(of("陪伴外出").length)out.push(["👣陪伴",""]); if(of("三餐").length)out.push(["🍚三餐",""]);
   return out;
@@ -150,9 +155,34 @@ const tripCard=([id,r],full)=>el("div",{cls:"card"},el("div",{cls:"top"},el("b",
 function vDay(k){
   const w=who(k), s=S.shifts[k]||{}, T=trips().filter(x=>x[1].日期===k), H=Object.entries(S.handover).filter(x=>x[1].day===k), L=allLogs().filter(x=>x[1].day===k&&!x[1].auto);
   open_(`${D(k).getFullYear()} 年 ${nice(k)}`,el("div",{cls:"card auto"},el("b",{},w?`🌙 晚上 ${w} 陪夜`:"🌙 晚上還沒有人陪"),s.note?"\n📌 "+s.note:"",s.src?el("small",{},"\n來源："+s.src):"",el("br"),el("button",{on:()=>editShift(k)},w?"改陪夜的人":"填陪夜的人")),
-    ...T.map(x=>tripCard(x)),...L.map(logCard),...H.map(handCard),!T.length&&!L.length&&!H.length?el("p",{cls:"hint"},"這一天還沒有紀錄。"):null,
-    el("div",{cls:"two"},el("button",{cls:"btn sub",on:()=>editTrip(undefined,{日期:k})},"📅 加行程"),el("button",{cls:"btn sub",on:()=>editLog(undefined,{day:k})},"✏️ 記一筆")));
+    ...careOf(k).map(careCard),...T.map(x=>tripCard(x)),...L.map(logCard),...H.map(handCard),!T.length&&!L.length&&!H.length&&!careOf(k).length?el("p",{cls:"hint"},"這一天還沒有紀錄。"):null,
+    el("div",{cls:"two"},el("button",{cls:"btn sub",on:()=>editTrip(undefined,{日期:k})},"📅 加行程"),el("button",{cls:"btn sub",on:()=>editLog(undefined,{day:k})},"✏️ 記一筆")),el("button",{cls:"btn sub",on:()=>editCare(undefined,{day:k})},"🏠 加 1966 時間"));
   $("#dlg").lastChild.textContent="關閉";
+}
+/* ===== 1966 來的時間 ===== */
+const hm=t=>(t||"").replace(/^0/,""), span=v=>hm(v.start)+(v.end?"–"+hm(v.end):""), WHAT=["盯吃藥","買早餐","沒人陪夜才買早餐","買晚餐","陪伴","洗澡","日照"];
+const careOf=k=>Object.entries(S.care).filter(([,v])=>v&&v.day===k&&v.what).sort((a,b)=>(a[1].start||"").localeCompare(b[1].start||""));
+const careList=v=>v.what.map(x=>{ if(x!=="沒人陪夜才買早餐") return x; const w=who(add(v.day,-1)); return w?`早餐由${w}準備`:"買早餐"; });   // 前一晚有人陪，早餐就由那個人準備，換班會自動跟著變
+const careWhat=v=>careList(v).join("、");
+const careShort=v=>{const L=careList(v); for(const [a,b] of [["日照","日照"],["買早餐","早餐"],["買晚餐","晚餐"],["陪伴","陪伴"],["洗澡","洗澡"],["盯吃藥","吃藥"]]) if(L.includes(a)) return b; return "";};
+const careCard=([id,v])=>el("div",{cls:"card care"},el("div",{cls:"top"},el("b",{},"🏠 1966　"+span(v)),v.who||""),careWhat(v),v.note?el("div",{},v.note):"",v.src?el("small",{},"\n來源："+v.src):"",el("br"),el("button",{on:()=>editCare(id,v)},"修改"));
+function editCare(id,v={}){
+  if(!needMe(()=>editCare(id,v)))return; let sure=false; const inp=(i,t,x,o={})=>{const e=el("input",{id:i,type:t,...o});e.value=x||"";return e}, sel=(i,L)=>{const e=el("select",{id:i});L.forEach(z=>e.append(el("option",{},z)));return e}, lab=(i,t)=>el("label",{for:i},t);
+  const lastWho=(Object.values(S.care).sort((a,b)=>(b.at||0)-(a.at||0)).find(x=>x.who)||{}).who||"";
+  const day=inp("cd","date",v.day||key(new Date())), a=inp("ca","time",v.start), b=inp("cb","time",v.end), w=inp("cw","text",id?v.who:lastWho,{maxlength:"12"}), n=el("textarea",{id:"cn",maxlength:"300"}), err=el("p",{cls:"err",role:"alert"}); n.value=v.note||"";
+  const set=new Set(v.what||[]), box=el("div",{cls:"pick",role:"group","aria-label":"來做什麼"}), paint=()=>box.replaceChildren(...WHAT.map(o=>el("button",{type:"button",cls:set.has(o)?"on":"","aria-pressed":String(set.has(o)),on:()=>{set.has(o)?set.delete(o):set.add(o);paint()}},o))); paint();
+  const rest=id&&v.series?Object.entries(S.care).filter(([,x])=>x&&x.series===v.series&&x.day>=v.day):[], scope=rest.length>1?sel("cs",["只改這一天",`這天和後面同樣的都改（${rest.length} 天）`]):null;
+  const rep=id?null:sel("cr",["只有這一天","每天","星期一到星期六","每星期同一天"]), until=id?null:inp("cu","date",""), uBox=id?null:el("div",{},lab("cu","重複到哪一天"),until); if(uBox){uBox.style.display="none";rep.onchange=()=>uBox.style.display=rep.selectedIndex?"":"none";}
+  const all=()=>scope&&scope.selectedIndex===1;
+  open_(id?"修改 1966 時間":"加 1966 時間",lab("cd","日期"),day,el("div",{cls:"two"},el("div",{},lab("ca","幾點開始"),a),el("div",{},lab("cb","幾點結束"),b)),lab("cw","誰來"),w,el("label",{},"來做什麼（可以選好幾個）"),box,lab("cn","備註（可不填）"),n,...(rep?[lab("cr","要重複嗎"),rep,uBox]:[]),...(scope?[lab("cs","改哪幾天"),scope]:[]),err,
+    el("button",{cls:"btn",on:async()=>{
+      if(!day.value||!a.value||!set.size){err.textContent="請填日期、幾點開始，並選來做什麼。";return} if(b.value&&b.value<=a.value){err.textContent="結束時間要比開始晚。";return}
+      const mk=(d,series)=>{const x={day:d,start:a.value,end:b.value,who:w.value.trim(),what:WHAT.filter(o=>set.has(o)),note:n.value.trim(),by:me,at:Date.now()}; if(series)x.series=series; return x}, out={};
+      if(id){ if(all()) for(const [i,x] of rest) out[i]=mk(x.day,v.series); else out[id]=mk(day.value,day.value===v.day?v.series:""); }
+      else { const base="c"+Date.now(), m=rep.selectedIndex; if(m&&(!until.value||until.value<day.value||until.value>add(day.value,186))){err.textContent="請填重複到哪一天（最多半年）。";return}
+        for(let d=day.value,z=m?until.value:day.value;d<=z;d=add(d,1)){ const g=D(d).getDay(); if(m===2&&g===0||m===3&&g!==D(day.value).getDay()) continue; out[base+"-"+d]=mk(d,m?base:""); } }
+      try{ await store.multi("care",out); close_(); toast(`✅ 已存好（${Object.keys(out).length} 天）`); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"),
+    id?el("button",{cls:"btn del",on:()=>{ const L=all()?rest.map(x=>x[0]):[id]; if(!sure){sure=true;err.textContent=`再按一次「刪除」，會刪掉 ${L.length} 天，不能復原。`;return} store.multi("care",Object.fromEntries(L.map(i=>[i,null]))).then(()=>{close_();toast("已刪除")}).catch(()=>err.textContent="沒有刪成功，請再按一次。") }},"刪除"):null);
 }
 function editShift(k){
   if(!needMe(()=>editShift(k)))return; const s=S.shifts[k]||{}, old=s.at||0; let pick=s.who||me; const near=[-1,1].map(n=>add(k,n)).filter(who);
@@ -168,25 +198,72 @@ function editShift(k){
 const YN=["有吃","沒吃","不確定"];
 function vHand(){
   const L=Object.entries(S.handover).sort((a,b)=>b[1].day.localeCompare(a[1].day)||b[1].at-a[1].at);
-  return [el("button",{cls:"btn",style:"margin-top:0",on:()=>editHand()},"✏️ 寫交接"),el("p",{cls:"hint"},"離開前花一分鐘填，下一位就知道媽媽昨晚的狀況。"),
+  return [el("button",{cls:"btn",style:"margin-top:0",on:()=>editHand()},"✏️ 寫交接"),el("p",{cls:"hint"},"離開前填一下，下一位就知道媽媽昨晚的狀況，也會自動整理到「1966」。"),
     ...(L.length?L.map(handCard):[el("p",{cls:"hint"},"還沒有交接紀錄。")])];
 }
-const CHECK=[["晚上的藥","evening","有吃"],["早上的藥","morning","有吃"],["營養食品","food","有吃"],["半夜起來","up","沒有"],["嘔吐","vomit","沒有"],["頭暈","dizzy","沒有"],["跌倒","fall","沒有"]];
-const handCard=([id,h])=>{ const X=CHECK.filter(([,k,ok])=>h[k]&&h[k]!==ok), red=X.filter(([,k])=>h[k]!=="還沒吃"&&k!=="food"&&h[k]!=="1–2 次");   // 只寫有狀況的，正常的不列
+/* 交接題目（依衛福部「照顧管理評估量表」E 日常活動、F 工具性日常活動、I 情緒及行為）
+   每題：[代號,短名,問題,怎麼問或怎麼做,[按「有」後的選項],補充範例] */
+const BODY=[
+  ["up","半夜起來","半夜起來","早上問：「昨晚睡得好嗎？有沒有起來？」也可以看監視器。",["上廁所","找東西","走來走去","想出門","睡不著","找吃的"],"例如：2 點起來，陪她 30 分鐘才睡"],
+  ["vomit","嘔吐","嘔吐","問：「肚子會不舒服嗎？」看一下廁所和垃圾桶。",["吃太多","飯後吐","吃藥後吐","半夜吐","吐 2 次以上"],"例如：晚上 8 點吐一次"],
+  ["dizzy","頭暈","頭暈","先請她坐好，問：「頭會暈嗎？站起來才暈，還是一直暈？」",["站起來才暈","一直暈","走路不穩","躺下就好"],"例如：起床時暈，坐 10 分鐘才好"],
+  ["fall","跌倒","跌倒","問：「有沒有哪裡痛？」看頭、手、腳有沒有瘀青。撞到頭要看醫生。",["在廁所","在樓梯","在床邊","撞到頭","有瘀青或流血","自己爬不起來"],"例如：半夜 3 點在廁所滑倒"]];
+const TALK=[
+  ["place","在哪裡","「媽，我們現在在哪裡？」","答錯不用糾正，說：「這裡很安全，我陪您。」",["說是別人家","說在別的地方","說不知道","說要回家","說有兩個家"],"寫她說的話，例如：說這裡是親戚家"],
+  ["time","早上或晚上","「現在是早上還是晚上？」","她答不出來，就陪她看看窗外、看時鐘。",["早晚說反","說不知道","以為是以前"],"寫她說的話"],
+  ["person","認人","「今天是誰來陪您呀？」","她答不出來，就笑著說：「我是○○，來陪您。」",["叫錯名字","認成別人","說不知道","孩子以外的人認不得"],"寫她說的話，例如：把女兒叫成妹妹"],
+  ["just","剛才做的事","「剛剛做了什麼呀？吃什麼、看什麼？」","先聊一件剛做完的事，例如：「剛剛那碗麵好吃嗎？」",["忘了吃過","忘了吃什麼","忘了誰來過","忘了去過哪裡","說的和做的不一樣"],"例如：剛吃完麵，她說還沒吃"]];
+const ASK=[["需要人幫忙嗎？",[
+  ["wash","洗澡刷牙要人幫","洗澡、刷牙、換衣服要人催或幫忙，或不肯洗？","晚上回到家，先看媽媽洗澡了沒（毛巾、浴室有沒有濕）。還沒洗就說：「水放好了，我陪您去洗。」洗完再說：「我們一起刷牙。」不肯就先聊天，等一下再說一次。",["催了才去洗","要陪在旁邊","要幫她洗","不肯洗澡","不肯刷牙","不肯換衣服","說洗過其實沒洗"],"例如：催 3 次，8 點半才去洗"],
+  ["toilet","上廁所要人幫","上廁所要人幫忙、沒擦乾淨、弄髒？","睡前問：「要不要先去廁所？」她出來後，看一下馬桶、地板和褲子。",["忘了擦","褲子沾到","弄髒馬桶或地板","忘了沖水","找不到廁所","要幫忙穿脫褲子"],"例如：幫她清理、換褲子"],
+  ["leak","大小便失禁","大小便來不及、尿床？","早上看床單和褲子有沒有濕。濕了就說：「沒關係，換一件就好。」",["尿濕褲子","尿床","大便沾到","來不及到廁所"],"例如：半夜 2 點尿濕，換褲子和床單"],
+  ["walk","走路上下樓要人扶","走路、上下樓梯要人扶或在旁邊看著？","問：「腳有力嗎？我扶您。」上樓走在她後面，下樓走在她前面。",["腳沒力","要人扶","走路不穩","怕跌倒不敢走","不敢上下樓","腳或膝蓋痛"],"例如：扶著才下得了樓"]]],
+ ["有沒有這些行為？",[
+  ["roam","走來走去、想出門","一直走來走去、想往外跑、找不到路？","問：「您想去哪裡？我陪您走一走。」不要硬拉。看一下大門有沒有關好。",["一直走來走去","想出門","說要回家","想去找人","找不到房間","半夜上下樓"],"例如：晚上 11 點想出門，勸 20 分鐘"],
+  ["anger","罵人、不肯配合","罵人、生氣、動手，或不肯讓人幫忙？","先不要爭，說：「好，我們等一下再做。」過 10 分鐘再試。",["罵人","大聲生氣","推人或打人","丟東西","不肯吃藥","不讓人幫忙"],"例如：要幫她擦澡，她把手推開"],
+  ["unreal","說不是真的事","說有人偷東西、要害她？看到或聽到沒有的東西？","不要爭對錯，說：「我幫您找找看。」「我在這裡，很安全。」",["說東西被偷","說有人要害她","說家裡有別人","看到沒有的人","聽到沒有的聲音","把過世的人當還在"],"寫她說的話"],
+  ["fear","害怕、哭、沒精神","害怕、一直擔心、哭、什麼都不想做？","坐在她旁邊、握著她的手，問：「您在想誰呀？」說：「孩子都很好，我們打電話給他。」",["哭","想孩子","以為孩子走失了","忘了孩子都結婚了","害怕一個人","一直擔心","什麼都不想做"],"例如：晚上 9 點哭，陪她 30 分鐘"],
+  ["repeat","一直重複","一直問同樣的事、一直做同樣的動作？","照樣回答她，再換個話題：「來，幫我摺一下衣服。」",["一直問同一件事","一直講同一件事","一直打電話","一直開關門或抽屜","一直收東西"],"例如：10 分鐘內問了 6 次"],
+  ["odd","翻東西、危險的事","翻東西、藏東西、忘記關瓦斯、其他奇怪的事？","一進門先看瓦斯、水龍頭、爐子上的鍋子。她在翻東西就問：「您在找什麼？我幫您找。」",["翻東西","藏東西","忘記關瓦斯","忘記關水","自己開火熱菜","剪東西或亂丟","吃不能吃的東西"],"例如：晚上 7 點自己熱菜，忘記關瓦斯"]]]];
+const TASK=[
+  ["tel","打電話","會自己打電話嗎？","說：「想打給哪個孩子？您打打看。」",["找不到號碼","會按錯","忘了要打給誰","不會接電話","話說不清楚"],"例如：按了 3 次都按錯"],
+  ["money","算錢","會認錢、算錢嗎？","拿 10 元、50 元、100 元問：「這是多少？買 30 元要找多少？」",["認不出錢","不會算找錢","錢放哪裡忘了","亂拿錢給別人"],"例如：分不出 10 元和 50 元"],
+  ["wear","洗衣服","會自己洗衣服、晾衣服嗎？","說：「這些衣服要洗，您幫我一下好嗎？」",["不會按洗衣機","忘了放洗衣精","洗好忘了晾","乾淨和髒的混在一起"],"例如：要在旁邊一步一步說"],
+  ["pill","吃藥","知道現在要吃哪一包藥嗎？","藥由家人拿著，問：「現在要吃哪一包？」吃完看她有沒有吞下去。",["不知道吃哪一包","忘了吃過沒","想再吃一次","把藥藏起來","不肯吃"],"例如：剛吃完又說還沒吃"],
+  ["cook","準備吃的","沒有人準備，她會自己弄吃的嗎？","用問的就好，不要讓她開火：「肚子餓又沒人在，您會怎麼弄？」",["說不出來","只會熱菜","會忘記關火","說等孩子買","只吃餅乾水果"],"寫她說的話"],
+  ["out","自己出門","會自己去附近買東西、自己回家嗎？","用問的就好，不要讓她自己出門：「去買東西怎麼走？怎麼回來？」",["說不出怎麼走","會迷路","忘了帶鑰匙或手機","一定要人陪"],"寫她說的話"],
+  ["house","做家事","會自己做簡單家事嗎？","說：「我洗碗，您幫我擦桌子好嗎？」",["做一半就忘了","做不乾淨","要一步一步教","不想做"],"例如：碗洗一半就走開"]];
+const MEAL=["買或煮好","分好份量","陪著吃","提醒或催她吃"], MEAL0="都沒有幫忙";   // 吃飯：記「我們幫了什麼」
+const TA=["答對","提示後才對","答錯或不知道","今天沒問"], TB=["自己會","要提醒或幫忙","不會","今天沒看"], YES=["沒有","有"];
+const FINE=["沒有","有吃","答對","今天沒問","自己會","今天沒看"], BAD=["有","答錯或不知道","不會"], SOFT=["還沒吃","1–2 次","提示後才對","要提醒或幫忙"];
+const ASKS=ASK.flatMap(x=>x[1]), det=(h,k)=>[h[k+"_c"],h[k+"_t"]].filter(Boolean).join("。");   // 選項＋補充
+const CHECK=[["晚上的藥","evening","有吃"],["早上的藥","morning","有吃"],["營養食品","food","有吃"],["半夜起來","up","沒有"],["嘔吐","vomit","沒有"],["頭暈","dizzy","沒有"],["跌倒","fall","沒有"],...TALK.map(a=>["問「"+a[1]+"」",a[0]]),...ASKS.map(a=>[a[1],a[0]]),...TASK.map(a=>[a[1],a[0]])];
+const handCard=([id,h])=>{ const X=CHECK.filter(([,k])=>h[k]&&!FINE.includes(h[k])), red=X.filter(([,k])=>k!=="food"&&!SOFT.includes(h[k]));   // 只寫有狀況的，正常的不列
   const vit=[h.sys?`血壓：${h.sys}/${h.dia}`:"",h.pulse?`心跳：${h.pulse}`:"",h.sugar?`血糖：${h.sugar}`:""].filter(Boolean).join("　");
   return el("div",{cls:"card"+(red.length?" bad":"")},el("div",{cls:"top"},el("b",{},"✏️ 交接　"+nice(h.day)+" 晚上"),`${h.by}　${clock(h.at)}`),
-    ...X.map(([n,k])=>el("div",{cls:h[k]==="還沒吃"?"wait":"ng"},(h[k]==="還沒吃"?"⏳ ":"❗ ")+n+"："+h[k])),el("div",{cls:"ok"},X.length?"✅ 其他正常":"✅ 都正常，藥有吃"),vit?el("div",{},vit):"",h.note?el("div",{},h.note):"",el("button",{on:()=>editHand(id,h)},"修改")); };
-function group(name,opts,val){ let v=val; const b=el("div",{cls:"pick",role:"group","aria-label":name}); const p=()=>b.replaceChildren(...opts.map(o=>el("button",{type:"button",cls:o===v?"on":"","aria-pressed":String(o===v),on:()=>{v=o;p()}},o))); p(); return {n:[el("label",{},name),b],get:()=>v,name}; }
+    ...X.map(([n,k])=>el("div",{cls:h[k]==="還沒吃"?"wait":"ng"},(h[k]==="還沒吃"?"⏳ ":"❗ ")+n+(h[k]==="有"?"":"："+h[k])+(det(h,k)?(h[k]==="有"?"：":"，")+det(h,k):""))),el("div",{cls:"ok"},X.length?"✅ 其他正常":"✅ 都正常"),vit?el("div",{},vit):"",h.note?el("div",{},h.note):"",el("button",{on:()=>editHand(id,h)},"修改")); };
+function group(name,opts,val,cb){ let v=val; const b=el("div",{cls:"pick",role:"group","aria-label":name,style:opts.length===4?"grid-template-columns:1fr 1fr":""}); const p=()=>b.replaceChildren(...opts.map(o=>el("button",{type:"button",cls:o===v?"on":"","aria-pressed":String(o===v),on:()=>{v=o;p();if(cb)cb()}},o))); p(); return {n:[el("label",{},name),b],get:()=>v,set:x=>{v=x;p()},name}; }
 function editHand(id,h={}){
-  if(!needMe(()=>editHand(id,h)))return; let sure=false; const day=el("input",{type:"date",id:"hd"}); day.value=h.day||night();
-  const q={evening:group("晚上的藥",YN,h.evening),morning:group("早上的藥",["有吃","沒吃","還沒吃"],h.morning),food:group("營養食品",["有吃","沒吃","還沒吃"],h.food),up:group("半夜起來",["沒有","1–2 次","3 次以上"],h.up),vomit:group("嘔吐",["沒有","有"],h.vomit),dizzy:group("頭暈",["沒有","有"],h.dizzy),fall:group("跌倒",["沒有","有"],h.fall)};
+  if(!needMe(()=>editHand(id,h)))return; let sure=false; const day=el("input",{type:"date",id:"hd"}); day.value=h.day||(new Date().getHours()<18?add(key(new Date()),-1):key(new Date()));  // 晚上 6 點前寫，都算昨晚
+  let meal=(h.meal||"").split("、").filter(Boolean); const mb=el("div",{cls:"pick",role:"group","aria-label":"吃飯幫了什麼"}), mp=()=>mb.replaceChildren(...[...MEAL,MEAL0].map(o=>{const on=meal.includes(o);return el("button",{type:"button",cls:on?"on":"","aria-pressed":String(on),on:()=>{ meal=on?meal.filter(x=>x!==o):o===MEAL0?[o]:[...meal.filter(x=>x!==MEAL0),o]; mp(); }},o)})); mp();
+  const mealBox=el("div",{cls:"ask"},el("label",{},"媽媽吃飯，你幫了什麼？（可以選好幾個）"),el("p",{cls:"how"},"💬 先分好一份，剩的收起來，說：「飯好了，我們一起吃。」"),mb);
+  const Q=([k,name,ask,how,ch,eg],opts)=>{ let pick=(h[k+"_c"]||"").split("、").filter(Boolean);
+    const t=el("textarea",{id:"t_"+k,maxlength:"200",placeholder:"其他（可以不寫）。"+eg,"aria-label":name+"，其他"}); t.value=h[k+"_t"]||"";
+    const c=el("div",{cls:"pick chips",role:"group","aria-label":name+"，怎麼了"}), cp=()=>c.replaceChildren(...[...new Set([...ch,...pick])].map(o=>{const on=pick.includes(o);return el("button",{type:"button",cls:on?"on":"","aria-pressed":String(on),on:()=>{pick=on?pick.filter(x=>x!==o):[...pick,o];cp()}},o)})); cp();
+    const more=el("div",{cls:"more"},el("small",{},"怎麼了？（可以選好幾個）"),c,t), show=()=>{ more.hidden=!g.get()||FINE.includes(g.get()); }, g=group(ask,opts,h[k],()=>show()); show();
+    return {...g,k,t,show,name,more,chips:()=>pick,box:el("div",{cls:"ask",id:"q_"+k},g.n[0],el("p",{cls:"how"},"💬 "+how),g.n[1],more)}; };
+  const q=[...BODY.map(a=>Q(a,a[0]==="up"?["沒有","1–2 次","3 次以上"]:YES)),...TALK.map(a=>Q(a,TA)),...ASKS.map(a=>Q(a,YES)),...TASK.map(a=>Q(a,TB))], by=a=>q.find(x=>x.k===a[0]).box;
   const num=(i,p)=>{const x=el("input",{type:"number",inputmode:"numeric",id:i,placeholder:p,"aria-label":p});x.value=h[i]||"";return x}, a=num("sys","高壓"),b=num("dia","低壓"),c=num("pulse","心跳"),u=num("sugar","血糖"), note=el("textarea",{id:"hn",maxlength:"500",placeholder:"例如：睡得不錯，早餐吃半個饅頭"}); note.value=h.note||"";
   const err=el("p",{cls:"err",role:"alert"});
-  open_(id?"修改交接":"寫交接",el("label",{for:"hd"},"哪一天晚上"),day,...Object.values(q).flatMap(x=>x.n),el("label",{},"血壓、心跳（有量再填）"),el("div",{cls:"three"},a,b,c),el("label",{for:"sugar"},"血糖（有量再填）"),u,el("label",{for:"hn"},"其他要交代的事"),note,err,
-    el("button",{cls:"btn",on:async()=>{ const miss=Object.values(q).filter(x=>!x.get()).map(x=>x.name);
+  open_(id?"修改交接":"寫交接",el("div",{cls:"easy"},el("b",{},"題目看起來多，其實很快 👌"),el("ol",{},el("li",{},"不用每題都問媽媽，大部分用看的就好。一直問，她會煩、會慌。"),el("li",{},"先點有發生的，其他先跳過。"),el("li",{},"吃飯那題要自己點。"),el("li",{},"滑到下面，按「剩下的都選『沒有／沒問／沒看』」，再按「儲存」。"))),el("label",{for:"hd"},"哪一天晚上"),day,el("h3",{},"昨晚的身體狀況"),...BODY.map(by),el("h3",{},"聊天時順口問媽媽"),el("p",{cls:"hint"},"像聊天一樣問，不要像考試。答錯不用糾正，可以說「沒關係，我陪您」。她累了或心情不好，就選「今天沒問」。"),...TALK.map(by),...ASK.flatMap(([t,L])=>[el("h3",{},t),t===ASK[0][0]?mealBox:null,...L.map(by)]),el("h3",{},"平常的事，媽媽自己會嗎？"),el("p",{cls:"hint"},"有看到、有問到的再選就好，其他選「今天沒看」。"),...TASK.map(by),
+    el("button",{cls:"btn sub",type:"button",on:()=>{ q.forEach(x=>{ if(!x.get()) x.set(TASK.some(a=>a[0]===x.k)?"今天沒看":TALK.some(a=>a[0]===x.k)?"今天沒問":"沒有"); x.show(); }); err.textContent=""; }},"剩下的都選「沒有／沒問／沒看」"),el("label",{},"血壓、心跳（有量再填）"),el("div",{cls:"three"},a,b,c),el("label",{for:"sugar"},"血糖（有量再填）"),u,el("label",{for:"hn"},"其他要交代的事"),note,err,
+    el("button",{cls:"btn",on:async()=>{ const miss=q.filter(x=>!x.get()).map(x=>x.name).concat(meal.length?[]:["吃飯幫了什麼"]), blank=q.filter(x=>BAD.includes(x.get())&&!BODY.some(a=>a[0]===x.k)&&!x.chips().length&&!x.t.value.trim());
       if(!day.value||miss.length){err.textContent="還沒選："+(day.value?"":"日期、")+miss.join("、");return}
+      if(blank.length){err.textContent="請選一下怎麼了："+blank.map(x=>x.name).join("、");blank[0].box.scrollIntoView({block:"center"});return}
       if(!!a.value!==!!b.value||(a.value&&(+a.value<60||+a.value>260||+b.value<30||+b.value>160||+b.value>=+a.value))){err.textContent="血壓數字怪怪的，請再看一次（左邊高壓、右邊低壓）。";return}
-      const v={day:day.value,by:h.by||me,at:h.at||Date.now(),sys:a.value,dia:b.value,pulse:c.value,sugar:u.value,note:note.value.trim()}; if(id){v.editBy=me;v.editAt=Date.now()} for(const k in q)v[k]=q[k].get();
+      const v={day:day.value,by:h.by||me,at:h.at||Date.now(),sys:a.value,dia:b.value,pulse:c.value,sugar:u.value,note:note.value.trim()}; if(id){v.editBy=me;v.editAt=Date.now()} for(const k of ["evening","morning","food"]) if(h[k])v[k]=h[k];   // 舊紀錄的藥和營養食品保留
+      v.meal=[...MEAL,MEAL0].filter(o=>meal.includes(o)).join("、");
+      for(const x of q){ v[x.k]=x.get(); if(!x.more.hidden){ if(x.chips().length)v[x.k+"_c"]=x.chips().join("、"); if(x.t.value.trim())v[x.k+"_t"]=x.t.value.trim(); } }
       try{ await(id?store.set("handover",id,v):store.push("handover",v)); close_(); toast("✅ 已存好，謝謝"); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"),
     id?el("button",{cls:"btn del",on:()=>{ if(!sure){sure=true;err.textContent="再按一次「刪除」就會刪掉，不能復原。";return} store.set("handover",id,null).then(()=>{close_();toast("已刪除")}).catch(()=>err.textContent="沒有刪成功，請再按一次。") }},"刪除這筆"):null);
 }
@@ -199,15 +276,16 @@ function editTrip(id,r={}){
       try{ await(id?store.set("records",id,v):store.push("records",v)); close_(); toast("✅ 已存好"); }catch(e){err.textContent="沒有存成功，請檢查網路再按一次。"} }},"儲存"),
     id?el("button",{cls:"btn del",on:()=>{ if(!editTrip.sure){editTrip.sure=true;err.textContent="再按一次「刪除」就會刪掉，不能復原。";setTimeout(()=>editTrip.sure=false,5000);return} editTrip.sure=false; store.set("records",id,null).then(()=>{close_();toast("已刪除")}) }},"刪除這筆"):null);
 }
-const TYPES=["看診","不舒服","血壓血糖","三餐","陪伴外出","用藥"], ICON={看診:"🏥",不舒服:"🤢",血壓血糖:"🩺",三餐:"🍚",陪伴外出:"👣",用藥:"💊"};
+const TYPES=["看診","不舒服","血壓血糖","三餐","陪伴外出","用藥","1966 狀況"], ICON={看診:"🏥",不舒服:"🤢",血壓血糖:"🩺",三餐:"🍚",陪伴外出:"👣",用藥:"💊","1966 狀況":"📋"};
 let lm=null, lt="全部";
 const nums=v=>[v.sys?`血壓 ${v.sys}/${v.dia}`:"",v.pulse?`心跳 ${v.pulse}`:"",v.sugar?`血糖 ${v.sugar}`:"",v.o2?`血氧 ${v.o2}`:""].filter(Boolean).join("　");
 const ORD={早上:"08:01",上午:"09:01",近中午:"11:01",中午:"12:01",白天:"13:01",下午:"14:01",傍晚:"17:01",晚上:"19:01"}, ord=v=>/^\d\d:/.test(v.time)?v.time:ORD[v.time]||"00";
 function allLogs(){   // 紀錄＋交接裡填的血壓和不舒服（交接只看，不重複存）
   const A=Object.entries(S.logs).filter(([,v])=>v&&v.day);
   for(const h of Object.values(S.handover)){ const b={day:h.day,time:"晚上",who:h.by,src:"交接",auto:true,text:""}, bad=[h.vomit==="有"&&"吐",h.dizzy==="有"&&"頭暈",h.fall==="有"&&"跌倒",h.up==="3 次以上"&&"半夜起來 3 次以上"].filter(Boolean), miss=[h.evening==="沒吃"&&"晚上",h.morning==="沒吃"&&"隔天早上"].filter(Boolean);
+    const care=[...TALK.map(a=>[a[0],"答錯「"+a[1]+"」"]),...ASKS,...TASK.map(a=>[a[0],a[1]+"不會"])].filter(a=>BAD.includes(h[a[0]])); if(care.length) A.push(["",{...b,type:"1966 狀況",n:care.length,title:care.map(a=>a[1]).join("、"),text:care.map(a=>`${a[1]}：${det(h,a[0])}`).join("\n")}]);
     if(miss.length) A.push(["",{...b,type:"用藥",title:miss.join("、")+"的藥沒吃"}]);
-    if(h.sys||h.sugar) A.push(["",{...b,type:"血壓血糖",title:"陪夜時量",sys:h.sys,dia:h.dia,pulse:h.pulse,sugar:h.sugar}]); if(bad.length) A.push(["",{...b,type:"不舒服",title:bad.join("、"),text:h.note||""}]); }
+    if(h.sys||h.sugar) A.push(["",{...b,type:"血壓血糖",title:"陪夜時量",sys:h.sys,dia:h.dia,pulse:h.pulse,sugar:h.sugar}]); if(bad.length) A.push(["",{...b,type:"不舒服",title:bad.join("、"),text:[["up","半夜起來"],["vomit","吐"],["dizzy","頭暈"],["fall","跌倒"]].filter(x=>det(h,x[0])).map(x=>x[1]+"："+det(h,x[0])).concat(h.note||[]).join("\n")}]); }
   return A.sort((a,b)=>b[1].day.localeCompare(a[1].day)||ord(a[1]).localeCompare(ord(b[1])));
 }
 const logCard=([id,v])=>el("div",{cls:"card"+(v.type==="不舒服"?" bad":"")},el("div",{cls:"top"},el("span",{},el("span",{cls:"tag"},ICON[v.type]+v.type),v.time||"",v.check?el("span",{cls:"tag q",style:"margin-left:6px"},"待確認"):null),v.who||""),el("b",{},v.title),nums(v)?el("div",{cls:"num"},nums(v)):"",v.text?(nums(v)?"":"\n")+v.text:"",v.src?el("small",{},"\n來源："+v.src):"",
@@ -243,8 +321,16 @@ function editLog(id,v={}){
     id?el("button",{cls:"btn del",on:()=>{ if(!sure){sure=true;err.textContent="再按一次「刪除」就會刪掉，不能復原。";return} store.set("logs",id,null).then(()=>{close_();toast("已刪除")}).catch(()=>err.textContent="沒有刪成功，請再按一次。") }},"刪除這筆"):null);
 }
 const GROUPS={med:["要先確認","每天要注意","什麼時候要就醫"],ltc:["打 1966 怎麼說","有利現況","評估當天注意","要準備的東西","要爭取、要問清楚的"]};
-const recent=()=>{ const from=add(night(),-30), H=Object.values(S.handover).filter(h=>h.day>=from), days=f=>[...new Set(H.filter(f).map(h=>h.day))].sort();
-  return [["半夜起來",days(h=>h.up!=="沒有")],["藥沒吃或不確定",days(h=>h.evening!=="有吃"||h.morning==="沒吃")],["嘔吐",days(h=>h.vomit==="有")],["頭暈",days(h=>h.dizzy==="有")],["跌倒",days(h=>h.fall==="有")]].filter(x=>x[1].length).map(([n,d])=>`${n}：${d.length} 晚（${d.map(k=>nice(k).split("（")[0]).join("、")}）`); };
+const recent=()=>{ const from=add(night(),-30), wk=add(night(),-6), H=Object.values(S.handover).filter(h=>h.day>=from), nights=new Set(H.map(h=>h.day)).size;
+  const tally=(L,k)=>{ const m={}; L.forEach(h=>(h[k+"_c"]||"").split("、").filter(Boolean).forEach(c=>(m[c]=m[c]||new Set()).add(h.day))); const e=Object.entries(m).sort((a,b)=>b[1].size-a[1].size); return e.length?"\n　"+e.map(([c,d])=>`${c} ${d.size} 晚`).join("、"):""; };
+  const md=k=>nice(k).split("（")[0], row=(n,f,k)=>{ const L=H.filter(f).sort((a,b)=>a.day.localeCompare(b.day)), D=[...new Set(L.map(h=>h.day))]; if(!D.length)return null;
+    const w=D.filter(d=>d>=wk).length, tx=(k?tally(L,k):"")+(k?L.filter(h=>h[k+"_t"]).slice(-5).map(h=>`\n　${md(h.day)} ${h[k+"_t"]}`).join(""):""); return `${n}：${D.length} 晚，最近 7 天 ${w} 晚（${D.map(md).join("、")}）${tx}`; };
+  const R=[row("半夜起來",h=>h.up&&h.up!=="沒有","up"),row("藥沒吃或不確定",h=>h.evening&&h.evening!=="有吃"||h.morning==="沒吃"),...[["嘔吐","vomit"],["頭暈","dizzy"],["跌倒","fall"],...ASKS.map(a=>[a[1],a[0]])].map(([n,k])=>row(n,h=>h[k]==="有",k))].filter(Boolean);
+  for(const a of [...TALK].reverse()){ const n=new Set(H.filter(h=>h[a[0]]&&h[a[0]]!=="今天沒問").map(h=>h.day)).size, w=row(`問「${a[1]}」答錯或不知道`,h=>h[a[0]]==="答錯或不知道",a[0]), p=row(`問「${a[1]}」提示後才對`,h=>h[a[0]]==="提示後才對",a[0]); if(p)R.unshift(p); if(w)R.unshift(w.replace("：",`（問過 ${n} 晚）：`)); }
+  for(const [k,n] of TASK){ const L=H.filter(h=>h[k]&&h[k]!=="今天沒看").sort((a,b)=>a.day.localeCompare(b.day)); if(L.length)R.push(`${n}：看過 ${L.length} 次（${TB.slice(0,3).map(v=>[v,L.filter(h=>h[k]===v).length]).filter(x=>x[1]).map(x=>`${x[0]} ${x[1]} 次`).join("、")}）`+tally(L,k)+L.filter(h=>h[k+"_t"]).slice(-3).map(h=>`\n　${md(h.day)} ${h[k+"_t"]}`).join("")); }
+  const M=H.filter(h=>h.meal&&h.meal!==MEAL0), cnt=o=>new Set(M.filter(h=>!o||h.meal.includes(o)).map(h=>h.day)).size;
+  if(M.length)R.unshift(`吃飯要人幫忙：${cnt()} 晚（${MEAL.filter(cnt).map(o=>`${o} ${cnt(o)} 晚`).join("、")}）`);
+  return R.length?[`共 ${nights} 晚有寫交接`,...R]:R; };
 function vAdvice(page){
   const A=Object.entries(S.advice).filter(([,a])=>a&&a.page===page).sort((a,b)=>a[0]<b[0]?-1:1), out=[el("p",{cls:"hint"},page==="med"?"醫生交代的事。用藥一律以最新藥袋為準，有疑問先問醫生或藥師。":"爭取 1966 的重點：有日期、有次數、照實說。")];
   if(!Object.keys(S.advice).length&&me==="美雲"){ const f=el("input",{type:"file",accept:".json,application/json","aria-label":"選擇匯入檔"});
@@ -278,7 +364,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="c2fc37e0";
+const VER="83bd2ed0";
 async function fresh(){ if(DEMO||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
