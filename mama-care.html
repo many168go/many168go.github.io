@@ -47,7 +47,7 @@ input,select,textarea{width:100%;min-height:48px;border:1.5px solid #a9c4c4;bord
 .ng{color:var(--r);font-weight:700}.wait{color:#8a5200;font-weight:700}.ok{color:#256b3a}
 .day u.h{color:#5b3a91;font-size:11.5px;letter-spacing:-.3px}.day u.h .in{margin-left:1.25em}.day u.h.n{font-weight:700;margin-top:3px;border-top:1px dashed #cbb9ec;padding-top:2px}.meals .ng{font-weight:700}
 .day u.h span{white-space:nowrap}.day u.h span+span{margin-left:2px}.care{border-left-color:#7a55b5}.care b{color:#5b3a91}
-.err.soft{color:#1a6b6b;background:#e8f5f1;border-radius:10px;padding:10px 12px}.vid{border-left-color:#2f6fb0}.card button.go{background:var(--t);color:#fff;border-color:var(--t);margin-right:8px}video{width:100%;max-height:60vh;background:#000;border-radius:10px;margin:8px 0}.easy{background:#e8f5f1;border:2px solid #9fcfc3;border-radius:12px;padding:12px 14px;margin:0 0 12px;line-height:1.6}.easy ol{margin:6px 0 0;padding-left:1.4em}.easy li{margin:4px 0}
+.err.soft{color:#1a6b6b;background:#e8f5f1;border-radius:10px;padding:10px 12px}.vid{border-left-color:#2f6fb0}.card button.go{background:var(--t);color:#fff;border-color:var(--t);margin-right:8px}video{width:100%;max-height:60vh;background:#000;border-radius:10px;margin:8px 0}.days{white-space:normal;margin-top:4px}.days p{margin:0;padding:5px 0;line-height:1.55}.days .d{display:flex;gap:10px;border-top:1px solid #e6eeee}.days .d b{flex:0 0 3.1em;color:var(--t)}.cnt{display:inline-block;background:var(--tp);color:var(--t);font-weight:700;font-size:15px;border-radius:8px;padding:3px 10px;margin:2px 0 4px}.easy{background:#e8f5f1;border:2px solid #9fcfc3;border-radius:12px;padding:12px 14px;margin:0 0 12px;line-height:1.6}.easy ol{margin:6px 0 0;padding-left:1.4em}.easy li{margin:4px 0}
 .ask{padding:8px 0;border-bottom:1px solid #e6eeee}.ask label{margin-top:0}.ask textarea{margin-top:8px;min-height:64px}.how{margin:2px 0 8px;font-size:15px;line-height:1.5;color:#4d6263}.more{margin-top:10px;padding:10px;background:#fff6e8;border-radius:10px}.more[hidden]{display:none}.more small{display:block;margin-bottom:6px;font-weight:700}.pick.chips{grid-template-columns:1fr 1fr}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.err{color:var(--r);font-weight:600;margin-top:8px}
@@ -373,18 +373,26 @@ function editLog(id,v={}){
     id?el("button",{cls:"btn del",on:()=>{ if(!sure){sure=true;err.textContent="再按一次「刪除」就會刪掉，不能復原。";return} store.set("logs",id,null).then(()=>{close_();toast("已刪除")}).catch(()=>err.textContent="沒有刪成功，請再按一次。") }},"刪除這筆"):null);
 }
 const GROUPS={med:["要先確認","每天要注意","什麼時候要就醫"],ltc:["要準備的東西","評估當天注意","可以這樣說","要爭取、要問清楚的","有利現況","打 1966 怎麼說"]}, GNAME={評估當天注意:"當天要注意","要爭取、要問清楚的":"記得問照專"};
-const recent=()=>{ const from=add(night(),-30), wk=add(night(),-6), H=Object.values(S.handover).filter(h=>h.day>=from), nights=new Set(H.map(h=>h.day)).size;
-  const tally=(L,k)=>{ const m={}; L.forEach(h=>(h[k+"_c"]||"").split("、").filter(Boolean).forEach(c=>(m[c]=m[c]||new Set()).add(h.day))); const e=Object.entries(m).sort((a,b)=>b[1].size-a[1].size); return e.length?"\n　"+e.map(([c,d])=>`${c} ${d.size} 晚`).join("、"):""; };
-  const md=k=>nice(k).split("（")[0], row=(n,f,k)=>{ const L=H.filter(f).sort((a,b)=>a.day.localeCompare(b.day)), D=[...new Set(L.map(h=>h.day))]; if(!D.length)return null;
-    const w=D.filter(d=>d>=wk).length, tx=(k?tally(L,k):"")+(k?L.filter(h=>h[k+"_t"]).slice(-5).map(h=>`\n　${md(h.day)} ${h[k+"_t"]}`).join(""):""); return `${n}：${D.length} 晚，最近 7 天 ${w} 晚（${D.map(md).join("、")}）${tx}`; };
-  const R=[row("半夜起來",h=>h.up&&h.up!=="沒有","up"),row("藥沒吃或不確定",h=>h.evening&&h.evening!=="有吃"||h.morning==="沒吃"),...[["嘔吐","vomit"],["頭暈","dizzy"],["跌倒","fall"],...ASKS.map(a=>[a[1],a[0]])].map(([n,k])=>row(n,h=>h[k]==="有",k))].filter(Boolean);
-  for(const a of [...TALK].reverse()){ const n=new Set(H.filter(h=>h[a[0]]&&h[a[0]]!=="今天沒問").map(h=>h.day)).size, w=row(`問「${a[1]}」答錯或不知道`,h=>h[a[0]]==="答錯或不知道",a[0]), p=row(`問「${a[1]}」提示後才對`,h=>h[a[0]]==="提示後才對",a[0]); if(p)R.unshift(p); if(w)R.unshift(w.replace("：",`（問過 ${n} 晚）：`)); }
-  for(const [k,n] of TASK){ const L=H.filter(h=>h[k]&&h[k]!=="今天沒看").sort((a,b)=>a.day.localeCompare(b.day)); if(L.length)R.push(`${n}：看過 ${L.length} 次（${TB.slice(0,3).map(v=>[v,L.filter(h=>h[k]===v).length]).filter(x=>x[1]).map(x=>`${x[0]} ${x[1]} 次`).join("、")}）`+tally(L,k)+L.filter(h=>h[k+"_t"]).slice(-3).map(h=>`\n　${md(h.day)} ${h[k+"_t"]}`).join("")); }
-  const M=H.filter(h=>h.meal&&h.meal!==MEAL0), cnt=o=>new Set(M.filter(h=>!o||h.meal.includes(o)).map(h=>h.day)).size;
-  if(M.length)R.unshift(`吃飯要人幫忙：${cnt()} 晚（${MEAL.filter(cnt).map(o=>`${o} ${cnt(o)} 晚`).join("、")}）`);
-  const u3=new Set(H.filter(h=>h.up==="3 次以上").map(h=>h.day)).size; if(u3){ const i=R.findIndex(t=>t.startsWith("半夜起來")); if(i>=0)R[i]=R[i].replace("）",`，其中 ${u3} 晚起來 3 次以上）`); }
-  const pic=t=>(PIC.find(p=>t.startsWith(p[0])||t.startsWith("問「"+p[0]))||["","📌"])[1]+" "+t;
-  return R.length?[`共 ${nights} 晚有寫交接`,...R.map(pic)]:R; };
+/* ===== 有利現況：LINE／影片寫的事情＋每晚的交接，合成「一天一排」，天數合在一起算（同一天只算一次） ===== */
+const md=k=>nice(k).split("（")[0];
+/* 哪些交接題目放進哪張卡片；沒有對應卡片的放「其他」。吃飯：三餐每天都有人準備，卡片已經寫了，不再重複算 */
+const INTO={s013:["up"],s014:["pill"],s015:["meal","cook"],s0151:["odd"],s016:["wash","toilet","leak"],s017:["walk","fall"],s018:["roam","out"],s019:["place","time","person","just","repeat","unreal"],s0191:["fear","anger"],s0192:["vomit","dizzy"]};
+const EVERY={s014:"每天都要有人盯",s015:"每天三餐都要有人準備"};   // 每天都要做的，不用天數
+/* 交接裡「有發生」的事：[哪一晚, 代號, 一句話] */
+const happened=()=>Object.values(S.handover).flatMap(h=>{ const out=[], add_=(k,n)=>{const d=det(h,k); out.push([h.day,k,n+(d?"："+d:"")])};
+  if(h.up&&h.up!=="沒有") add_("up","半夜起來 "+h.up);
+  if((h.meal||"").includes(MEAL[3])) out.push([h.day,"meal","吃飯要人提醒或催"]);
+  if(h.evening&&h.evening!=="有吃"||h.morning==="沒吃") out.push([h.day,"pill","藥沒吃或不確定"]);
+  for(const [k,n] of [["vomit","嘔吐"],["dizzy","頭暈"],["fall","跌倒"],...ASKS]) if(h[k]==="有") add_(k,n);
+  for(const [k,n] of TALK) if(h[k]==="答錯或不知道"||h[k]==="提示後才對") add_(k,`問「${n}」${h[k]==="提示後才對"?"，提示後才對":"答錯"}`);
+  for(const [k,n] of TASK) if(h[k]==="要提醒或幫忙"||h[k]==="不會") add_(k,`${n}${h[k]==="不會"?"不會":"要提醒或幫忙"}`);
+  return out; });
+const dayOf=t=>{ const m=/^(\d{1,2})\/(\d{1,2})(?!\d)/.exec(t); if(!m) return ""; const now=key(new Date()), y=+now.slice(0,4), k=`${y}-${m[1].padStart(2,"0")}-${m[2].padStart(2,"0")}`; return k>now?(y-1)+k.slice(4):k; };   // 沒寫年份：以後的日期就是去年
+const dayRows=(ev,text="",ks=[])=>{ const plain=[], M={}; for(const t of text.split("\n").filter(Boolean)){ const d=dayOf(t); if(d)(M[d]=M[d]||[]).push(t.replace(/^\d+\/\d+\s*/,"")); else plain.push(t); }
+  const has=new Set(Object.keys(M)); for(const [d,k,t] of ev) if(ks.includes(k)&&!has.has(d)) (M[d]=M[d]||[]).push(t);   // 卡片已經寫過那一天，就不再列一次
+  const D=Object.keys(M).sort().reverse(), from=add(night(),-30);
+  return {plain,rows:D.map(d=>`${md(d)} ${[...new Set(M[d])].map((t,i,a)=>i<a.length-1?t.replace(/。$/,""):t).join("；")}`),n:D.filter(d=>d>=from).length}; };
+const canDo=ids=>{ const H=Object.values(S.handover); return TASK.map(([k,n])=>[n,[...new Set(H.filter(h=>h[k]==="自己會").map(h=>h.day))].sort().reverse()]).filter(x=>x[1].length).map(([n,D])=>`${(PIC.find(p=>n.startsWith(p[0]))||["","📌"])[1]} ${n}：自己會（${D.slice(0,5).map(md).join("、")}）`); };
 const PIC=[["吃飯","🍚"],["半夜起來","🌙"],["藥沒吃","💊"],["吃藥","💊"],["嘔吐","🤢"],["頭暈","😵"],["跌倒","🤕"],["在哪裡","🏠"],["早上或晚上","🕒"],["認人","👤"],["剛才","💭"],["洗澡","🛁"],["上廁所","🚽"],["大小便","🚽"],["走路","🦶"],["走來走去","🚪"],["罵人","😠"],["說不是真的","💬"],["害怕","😢"],["一直重複","🔁"],["翻東西","⚠️"],["打電話","📞"],["算錢","💰"],["洗衣服","👕"],["準備吃的","🍳"],["自己出門","🛒"],["做家事","🧹"]];
 function vAdvice(page){
   const A=Object.entries(S.advice).filter(([,a])=>a&&a.page===page).sort((a,b)=>a[0]<b[0]?-1:1), out=[el("p",{cls:"hint"},page==="med"?"醫生交代的事。用藥一律以最新藥袋為準，有疑問先問醫生或藥師。":"爭取 1966 的重點：有日期、有次數、照實說。")];
@@ -394,10 +402,12 @@ function vAdvice(page){
   for(const g of GROUPS[page]){
     const L=A.filter(([,a])=>a.group===g), chk=g==="要準備的東西"||g==="要先確認";
     out.push(el("h3",{},(GNAME[g]||g)+(chk?`（完成 ${L.filter(x=>x[1].done).length}／${L.length}）`:"")));
-    if(g==="有利現況"){ const R=recent(); out.push(el("div",{cls:"card auto"},el("div",{cls:"top"},el("b",{},"最近 30 天（從「交接」自動整理）")),R.length?R.join("\n"):"還沒有紀錄。大家每次寫交接，這裡就會自動累積次數和日期。"),
-      el("button",{cls:"btn sub",style:"margin:0 0 10px",on:()=>copyText(["媽媽目前需要協助的狀況",...L.map(([,a])=>`・${a.title}：${a.text}`),...(R.length?["","最近 30 天陪夜紀錄",...R.map(x=>"・"+x)]:[])].join("\n"))},"📋 複製有利現況")); }
+    const good=g==="有利現況", ev=good?happened():[], view=good?Object.fromEntries(L.map(([id,a])=>[id,dayRows(ev,a.text,INTO[id]||[])])):{}, used=L.flatMap(([id])=>INTO[id]||[]), rest=good?dayRows(ev.filter(x=>!used.includes(x[1])),"",ev.map(x=>x[1])):null, can=good?canDo():[], cnt=id=>EVERY[id]||(view[id].n>1?`最近 30 天有 ${view[id].n} 天`:"");
+    if(good){ out.push(el("p",{cls:"hint"},"📊 天數是 LINE、影片和交接合起來算，同一天只算一次。大家寫交接，這裡就會自動加一排。"),
+      el("button",{cls:"btn sub",style:"margin:0 0 10px",on:()=>copyText(["媽媽目前需要協助的狀況",...L.flatMap(([id,a])=>{const v=view[id];return ["",a.title+(cnt(id)?`（${cnt(id)}）`:""),...v.plain,...v.rows.map(x=>"・"+x)]}),...(rest.rows.length||can.length?["","其他",...rest.rows.map(x=>"・"+x),...can]:[])].join("\n"))},"📋 複製有利現況")); }
     if(g==="有利現況"&&vids().length) out.push(el("button",{cls:"btn sub",style:"margin:0 0 10px",on:()=>{tab="vid";draw();scrollTo(0,0)}},`🎬 給照專看的影片（${vids().length} 支）`));
-    L.forEach(([id,a])=>out.push(el("div",{cls:"card"+(g==="要先確認"&&!a.done||g==="什麼時候要就醫"?" bad":"")+(a.done?" done":"")},el("b",{},(a.done?"✅ ":"")+a.title),a.text?"\n"+a.text:"",a.src?el("small",{},"\n來源："+a.src):"",el("div",{cls:"acts"},chk?el("button",{on:async()=>{ if(!needMe())return; try{await store.set("advice",id,{...a,done:!a.done,by:me,at:Date.now()})}catch(e){toast("沒有存成功，請再按一次")} }},a.done?"改回未完成":"完成了"):null,el("button",{on:()=>editAdvice(page,g,id,a)},"修改")))));
+    L.forEach(([id,a])=>out.push(el("div",{cls:"card"+(g==="要先確認"&&!a.done||g==="什麼時候要就醫"?" bad":"")+(a.done?" done":"")},el("b",{},(a.done?"✅ ":"")+a.title),good?el("div",{cls:"days"},cnt(id)?el("span",{cls:"cnt"},"📊 "+cnt(id)):"",...view[id].plain.map(x=>el("p",{},x)),...view[id].rows.map(x=>{const i=x.indexOf(" ");return el("p",{cls:"d"},el("b",{},x.slice(0,i)),el("span",{},x.slice(i+1)))})):a.text?"\n"+a.text:"",a.src?el("small",{},"\n來源："+a.src):"",el("div",{cls:"acts"},chk?el("button",{on:async()=>{ if(!needMe())return; try{await store.set("advice",id,{...a,done:!a.done,by:me,at:Date.now()})}catch(e){toast("沒有存成功，請再按一次")} }},a.done?"改回未完成":"完成了"):null,el("button",{on:()=>editAdvice(page,g,id,a)},"修改")))));
+    if(good&&(rest.rows.length||can.length)) out.push(el("div",{cls:"card"},el("b",{},"📋 其他"),el("div",{cls:"days"},...[...rest.rows,...can].map(x=>el("p",{},x)))));
     out.push(el("button",{cls:"btn sub",style:"margin-top:0",on:()=>editAdvice(page,g)},g==="有利現況"?"＋ 記一件剛發生的事":"＋ 新增"));
   }
   return out;
@@ -420,7 +430,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="90dbf3d3";
+const VER="880c5c77";
 async function fresh(){ if(DEMO||busy||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
