@@ -382,7 +382,10 @@ const recent=()=>{ const from=add(night(),-30), wk=add(night(),-6), H=Object.val
   for(const [k,n] of TASK){ const L=H.filter(h=>h[k]&&h[k]!=="今天沒看").sort((a,b)=>a.day.localeCompare(b.day)); if(L.length)R.push(`${n}：看過 ${L.length} 次（${TB.slice(0,3).map(v=>[v,L.filter(h=>h[k]===v).length]).filter(x=>x[1]).map(x=>`${x[0]} ${x[1]} 次`).join("、")}）`+tally(L,k)+L.filter(h=>h[k+"_t"]).slice(-3).map(h=>`\n　${md(h.day)} ${h[k+"_t"]}`).join("")); }
   const M=H.filter(h=>h.meal&&h.meal!==MEAL0), cnt=o=>new Set(M.filter(h=>!o||h.meal.includes(o)).map(h=>h.day)).size;
   if(M.length)R.unshift(`吃飯要人幫忙：${cnt()} 晚（${MEAL.filter(cnt).map(o=>`${o} ${cnt(o)} 晚`).join("、")}）`);
-  return R.length?[`共 ${nights} 晚有寫交接`,...R]:R; };
+  const u3=new Set(H.filter(h=>h.up==="3 次以上").map(h=>h.day)).size; if(u3){ const i=R.findIndex(t=>t.startsWith("半夜起來")); if(i>=0)R[i]=R[i].replace("）",`，其中 ${u3} 晚起來 3 次以上）`); }
+  const pic=t=>(PIC.find(p=>t.startsWith(p[0])||t.startsWith("問「"+p[0]))||["","📌"])[1]+" "+t;
+  return R.length?[`共 ${nights} 晚有寫交接`,...R.map(pic)]:R; };
+const PIC=[["吃飯","🍚"],["半夜起來","🌙"],["藥沒吃","💊"],["吃藥","💊"],["嘔吐","🤢"],["頭暈","😵"],["跌倒","🤕"],["在哪裡","🏠"],["早上或晚上","🕒"],["認人","👤"],["剛才","💭"],["洗澡","🛁"],["上廁所","🚽"],["大小便","🚽"],["走路","🦶"],["走來走去","🚪"],["罵人","😠"],["說不是真的","💬"],["害怕","😢"],["一直重複","🔁"],["翻東西","⚠️"],["打電話","📞"],["算錢","💰"],["洗衣服","👕"],["準備吃的","🍳"],["自己出門","🛒"],["做家事","🧹"]];
 function vAdvice(page){
   const A=Object.entries(S.advice).filter(([,a])=>a&&a.page===page).sort((a,b)=>a[0]<b[0]?-1:1), out=[el("p",{cls:"hint"},page==="med"?"醫生交代的事。用藥一律以最新藥袋為準，有疑問先問醫生或藥師。":"爭取 1966 的重點：有日期、有次數、照實說。")];
   if(!Object.keys(S.advice).length&&me==="美雲"){ const f=el("input",{type:"file",accept:".json,application/json","aria-label":"選擇匯入檔"});
@@ -417,7 +420,7 @@ function askPass(){ const i=el("input",{type:"password",id:"pw",autocomplete:"cu
 $("#dlg").addEventListener("cancel",e=>{ if(!ready) e.preventDefault(); });
 $("#me").onclick=()=>askMe(); $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;draw()}};
 /* 有新版就自動換：打開時、切回來時各檢查一次；正在填寫時不打斷 */
-const VER="0ae9e02c";
+const VER="90dbf3d3";
 async function fresh(){ if(DEMO||busy||document.hidden||$("#dlg").open&&ready)return; try{
   const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), v=(t.match(/const VER="([^"]+)"/)||[])[1]; let done=""; try{done=sessionStorage.getItem("care_v")||""}catch(e){done=v}
   if(v&&v!==VER&&v!==done&&!($("#dlg").open&&ready)){ sessionStorage.setItem("care_v",v); location.replace(location.pathname+"?v="+v); } }catch(e){} }
